@@ -51,6 +51,7 @@ class SixMonthData(BaseModel):
     days_diarrhea_others = models.IntegerField()
     days_other_illness_others = models.IntegerField()
     number_of_weekly_meeting_missed = models.IntegerField(default = 0)
+    is_active = models.BooleanField(default=True)
 
 class AnnualData(BaseModel):
     # Choices for Marital Status
@@ -244,6 +245,7 @@ class AnnualData(BaseModel):
     days_without_water = models.CharField(max_length=20, choices=WATER_DAYS_CHOICES, blank=True, null=True)
     time_to_fetch_water = models.CharField(max_length=20, choices=WATER_FETCH_TIME_CHOICES, blank=True, null=True)
     who_collects_water =  ArrayField(models.CharField(max_length=20, choices=WATER_COLLECTOR_CHOICES), default=list,blank=True)
+    is_active = models.BooleanField(default=True)
 
     def __str__(self):
         return f"Annual Data for Household with {self.members} Members"
@@ -298,6 +300,7 @@ class AnnualChildrenStatus(BaseModel):
     child_5_gender = models.CharField(max_length=10, choices=GENDER_CHOICES, null=True, blank=True)
     child_5_age = models.IntegerField(null=True, blank=True)
     child_5_school_status = models.CharField(max_length=20, choices=SCHOOL_STATUS_CHOICES, null=True, blank=True)
+    is_active = models.BooleanField(default=True)
 
     def __str__(self):
         return f"Household with {self.number_of_children} children"
@@ -344,6 +347,7 @@ class AnnualSelfHelpGroupData(BaseModel):
         default=list,
         blank=True
     )
+    is_active = models.BooleanField(default=True)
 
     def __str__(self):
         return self.name

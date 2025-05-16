@@ -27,6 +27,9 @@ from .utils.analytics_util import get_location_level_group_report, get_location_
 import os
 from django.conf import settings
 from django.utils.dateparse import parse_date
+from data_collection.models import AnnualData, SixMonthData, AnnualSelfHelpGroupData
+from cluster_management.serializers import MemberSerializer, SelfHelpGroupSerializer
+
 
 class SystemLevelReportView(APIView):
     """
@@ -49,9 +52,9 @@ class SystemLevelReportView(APIView):
             filters['created_at__range'] = [start_date, end_date]
 
         # Aggregating data
-        total_shgs = SelfHelpGroup.objects.count()
-        total_members = Member.objects.count()
-        total_household_size = Member.objects.aggregate(total=Sum('hh_size'))['total']
+        total_shgs = SelfHelpGroup.objects.filter(**filters).count()
+        total_members = Member.objects.filter(**filters).count()
+        total_household_size = Member.objects.filter(**filters).aggregate(total=Sum('hh_size'))['total']
         total_savings = AnnualData.objects.filter(**filters).aggregate(total=Sum('total_savings'))['total']
         total_capital = SixMonthData.objects.filter(**filters).aggregate(total=Sum('iga_capital'))['total']
         total_loan_circulated = SixMonthData.objects.filter(**filters).aggregate(total=Sum('loan_amount_received_shg'))['total']
@@ -948,62 +951,354 @@ class WoredaLevelReportView(APIView):
 
 
 
+# class GroupFinancialSupportTotalAPIView(APIView):
+#     def get(self, request, *args, **kwargs):  
+#         start_date = request.query_params.get('start_date', None)  
+#         end_date = request.query_params.get('end_date', None) 
+         
+#         cluster = request.query_params.get('cluster', None)
+#         facilitator = request.query_params.get('facilitator', None)
+#         group_ids = request.query_params.getlist('group_ids', None)
+        
+#         region = request.query_params.get('region', None)
+#         zone = request.query_params.get('zone', None)
+#         woreda = request.query_params.get('woreda', None)
+        
+        
+        
+#         group_queryset = SelfHelpGroup.objects.all()
+        
+#         if cluster:
+#             group_queryset = group_queryset.filter(cluster = cluster)
+        
+#         if facilitator:
+#             group_queryset = group_queryset.filter(facilitator = facilitator)
+        
+#         if group_ids:
+#             group_queryset = group_queryset.filter(id__in=group_ids)
+        
+#         if region:
+#             group_queryset = group_queryset.filter(region = region)
+        
+#         if zone:
+#             group_queryset = group_queryset.filter(Zone = zone)
+        
+#         if woreda:
+#             group_queryset = group_queryset.filter(woreda = woreda)
+
+        
+        
+        
+#         queryset = AnnualSelfHelpGroupData.objects.filter(group__in=group_queryset)
+
+#         if start_date:
+#             start_date = parse_date(start_date)
+#             if start_date:
+#                 queryset = queryset.filter(created_at__gte=start_date)
+
+#         if end_date:
+#             end_date = parse_date(end_date)
+#             if end_date:
+#                 queryset = queryset.filter(created_at__lte=end_date)
+
+#         # Step 4: Aggregate the required fields
+#         data = queryset.aggregate(
+#             total_other_social_need_amount=Sum('other_social_need_amount', default=0),
+#             total_other_insurance_need_amount=Sum('other_insurance_need_amount', default=0),
+#             total_other_member_health_care_support_amount=Sum('other_member_health_care_support_amount', default=0),
+#             total_shg_member_health_care_support_amount=Sum('shg_member_health_care_support_amount', default=0),
+#         )
+
+#         return Response(data, status=status.HTTP_200_OK)
+
 class GroupFinancialSupportTotalAPIView(APIView):
     def get(self, request, *args, **kwargs):  
-        start_date = request.query_params.get('start_date', None)  
-        end_date = request.query_params.get('end_date', None) 
-         
-        cluster = request.query_params.get('cluster', None)
-        facilitator = request.query_params.get('facilitator', None)
-        group_ids = request.query_params.getlist('group_ids', None)
-        
-        region = request.query_params.get('region', None)
-        zone = request.query_params.get('zone', None)
-        woreda = request.query_params.get('woreda', None)
-        
-        
-        
-        group_queryset = SelfHelpGroup.objects.all()
-        
+        cluster = request.query_params.get('cluster')
+        shg = request.query_params.get('self_help_group')
+        region = request.query_params.get('region')
+        zone = request.query_params.get('zone')
+        woreda = request.query_params.get('woreda')
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+        facilitator = request.query_params.get('facilitator')
+
+        shg_filters = Q()
+
+        user = request.user
+        user_type = getattr(user, "user_type", None)
+
+        # User-based access control
+        if user_type == "facilitator":
+            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=user.weemaentities)
+            shg_filters &= Q(id__in=facilitated_groups.values_list('id', flat=True))
+        elif user_type == "cluster_manager":
+            managed_clusters = Cluster.objects.filter(cluster_manager=user.weemaentities)
+            groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
+            shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
+        elif user_type == "office_level_admin":
+            managed_clusters = Cluster.objects.filter(office_level_admin=user.weemaentities)
+            groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
+            shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
+        # Super admin and head office admin: no restriction
+
+        # Cluster/group filtering
         if cluster:
-            group_queryset = group_queryset.filter(cluster = cluster)
+            shg_filters &= Q(cluster__id=cluster)
+            if shg:
+                shg_filters &= Q(id=shg)
         
-        if facilitator:
-            group_queryset = group_queryset.filter(facilitator = facilitator)
-        
-        if group_ids:
-            group_queryset = group_queryset.filter(id__in=group_ids)
-        
-        if region:
-            group_queryset = group_queryset.filter(region = region)
-        
-        if zone:
-            group_queryset = group_queryset.filter(Zone = zone)
-        
-        if woreda:
-            group_queryset = group_queryset.filter(woreda = woreda)
+        elif facilitator:
+            shg_filters &= Q(facilitator__id=facilitator)
+            member_filters &= Q(group__facilitator__id=facilitator)
+            if shg:
+                shg_filters &= Q(id=shg)
+                member_filters &= Q(group__id=shg)
+        # Region/zone/woreda filtering
+        elif region:
+            shg_filters &= Q(region__iexact=region)
+            if zone:
+                shg_filters &= Q(Zone__iexact=zone)
+            if woreda:
+                shg_filters &= Q(woreda__iexact=woreda)
+        # Only date filtering (if no cluster or region)
+        if start_date and end_date:
+            shg_filters &= Q(created_at__range=[start_date, end_date])
 
-        
-        
-        
-        queryset = AnnualSelfHelpGroupData.objects.filter(group__in=group_queryset)
+        # Query filtered SHGs
+        shgs = SelfHelpGroup.objects.filter(shg_filters)
 
+        # Filter AnnualSelfHelpGroupData by SHGs
+        queryset = AnnualSelfHelpGroupData.objects.filter(group__in=shgs)
+
+        # Optional: filter by created_at date range on AnnualSelfHelpGroupData
         if start_date:
-            start_date = parse_date(start_date)
-            if start_date:
-                queryset = queryset.filter(created_at__gte=start_date)
-
+            queryset = queryset.filter(created_at__gte=start_date)
         if end_date:
-            end_date = parse_date(end_date)
-            if end_date:
-                queryset = queryset.filter(created_at__lte=end_date)
+            queryset = queryset.filter(created_at__lte=end_date)
 
-        # Step 4: Aggregate the required fields
+        # Aggregate the required fields
         data = queryset.aggregate(
-            total_other_social_need_amount=Sum('other_social_need_amount', default=0),
-            total_other_insurance_need_amount=Sum('other_insurance_need_amount', default=0),
-            total_other_member_health_care_support_amount=Sum('other_member_health_care_support_amount', default=0),
-            total_shg_member_health_care_support_amount=Sum('shg_member_health_care_support_amount', default=0),
+            total_social_support_for_members=Sum('num_shg_members_social_support', default=0),
+            total_social_support_for_outside=Sum('num_people_outside_shg_social_support', default=0),
+            total_community_needs_expenditure=Sum('other_social_need_amount', default=0),
+            total_other_insurance_need=Sum('other_insurance_need_amount', default=0),
         )
 
         return Response(data, status=status.HTTP_200_OK)
+       
+
+class FilteredSummaryReportView(APIView):
+    """
+    Returns totals for SHGs, Members, Capital, Expenditure, and Household Number,
+    filtered by cluster/group or region/zone/woreda, and/or date range.
+    """
+
+    def get(self, request):
+        cluster = request.query_params.get('cluster')
+        shg = request.query_params.get('self_help_group')
+        region = request.query_params.get('region')
+        zone = request.query_params.get('zone')
+        woreda = request.query_params.get('woreda')
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+        facilitator = request.query_params.get('facilitator')
+
+        shg_filters = Q()
+        member_filters = Q()
+
+        user = request.user
+        # print(user)
+        user_type = getattr(user, "user_type", None)
+
+        # User-based access control
+        if user_type == "facilitator":
+            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=user.weemaentities)
+            shg_filters &= Q(id__in=facilitated_groups.values_list('id', flat=True))
+            member_filters &= Q(group__in=facilitated_groups)
+        elif user_type == "cluster_manager":
+            managed_clusters = Cluster.objects.filter(cluster_manager=user.weemaentities)
+            groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
+            shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
+            member_filters &= Q(group__in=groups_in_clusters)
+        elif user_type == "office_level_admin":
+            managed_clusters = Cluster.objects.filter(office_level_admin=user.weemaentities)
+            groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
+            shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
+            member_filters &= Q(group__in=groups_in_clusters)
+        # Super admin and head office admin: no restriction
+
+        # Cluster/group filtering
+        if cluster:
+            shg_filters &= Q(cluster__id=cluster)
+            member_filters &= Q(group__cluster__id=cluster)
+            if shg:
+                shg_filters &= Q(id=shg)
+                member_filters &= Q(group__id=shg)
+        elif facilitator:
+            shg_filters &= Q(facilitator__id=facilitator)
+            member_filters &= Q(group__facilitator__id=facilitator)
+            if shg:
+                shg_filters &= Q(id=shg)
+                member_filters &= Q(group__id=shg)
+        # Region/zone/woreda filtering
+        elif region:
+            shg_filters &= Q(region__iexact=region)
+            member_filters &= Q(group__region__iexact=region)
+            if zone:
+                shg_filters &= Q(Zone__iexact=zone)
+                member_filters &= Q(group__Zone__iexact=zone)
+            if woreda:
+                shg_filters &= Q(woreda__iexact=woreda)
+                member_filters &= Q(group__woreda__iexact=woreda)
+        # Only date filtering (if no cluster or region)
+        if start_date and end_date:
+            shg_filters &= Q(created_at__range=[start_date, end_date])
+            member_filters &= Q(created_at__range=[start_date, end_date])
+
+        # Query filtered SHGs and Members
+        shgs = SelfHelpGroup.objects.filter(shg_filters)
+        members = Member.objects.filter(member_filters)
+
+        # Totals
+        total_shgs = shgs.count()
+        total_members = members.count()
+        total_household_size = members.aggregate(total=Sum('hh_size'))['total'] or 0
+
+        # Capital and Expenditure from related tables, filtered by members
+        annual_shg_data = AnnualSelfHelpGroupData.objects.filter(group__in=shgs)
+        six_month_data = SixMonthData.objects.filter(member__in=members)
+
+        total_capital = six_month_data.aggregate(total=Sum('iga_capital'))['total'] or 0
+        total_expenditure = annual_shg_data.aggregate(total=Sum('expenditure_social_savings'))['total'] or 0
+                
+        return Response({
+            'total_shgs': total_shgs,
+            'total_members': total_members,
+            'total_household_number': total_household_size,
+            'total_capital': total_capital,
+            'total_expenditure': total_expenditure,
+        }, status=status.HTTP_200_OK)
+    
+class FilteredMemberListAPIView(APIView):
+    """
+    Returns all member fields as JSON, filtered by cluster/group or region/zone/woreda, and/or date range,
+    with user-type based access control.
+    """
+
+    def get(self, request):
+        cluster = request.query_params.get('cluster')
+        shg = request.query_params.get('self_help_group')
+        region = request.query_params.get('region')
+        zone = request.query_params.get('zone')
+        woreda = request.query_params.get('woreda')
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        shg_filters = Q()
+        member_filters = Q()
+
+        user = request.user
+        user_type = getattr(user, "user_type", None)
+
+        # User-based access control
+        if user_type == "facilitator":
+            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=user.weemaentities)
+            shg_filters &= Q(id__in=facilitated_groups.values_list('id', flat=True))
+            member_filters &= Q(group__in=facilitated_groups)
+        elif user_type == "cluster_manager":
+            managed_clusters = Cluster.objects.filter(cluster_manager=user.weemaentities)
+            groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
+            shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
+            member_filters &= Q(group__in=groups_in_clusters)
+        elif user_type == "office_level_admin":
+            managed_clusters = Cluster.objects.filter(office_level_admin=user.weemaentities)
+            groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
+            shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
+            member_filters &= Q(group__in=groups_in_clusters)
+        # Super admin and head office admin: no restriction
+
+        # Cluster/group filtering
+        if cluster:
+            shg_filters &= Q(cluster__id=cluster)
+            member_filters &= Q(group__cluster__id=cluster)
+            if shg:
+                shg_filters &= Q(id=shg)
+                member_filters &= Q(group__id=shg)
+        # Region/zone/woreda filtering
+        elif region:
+            shg_filters &= Q(region__iexact=region)
+            member_filters &= Q(group__region__iexact=region)
+            if zone:
+                shg_filters &= Q(Zone__iexact=zone)
+                member_filters &= Q(group__Zone__iexact=zone)
+            if woreda:
+                shg_filters &= Q(woreda__iexact=woreda)
+                member_filters &= Q(group__woreda__iexact=woreda)
+        # Only date filtering (if no cluster or region)
+        if start_date and end_date:
+            member_filters &= Q(created_at__range=[start_date, end_date])
+
+        # Query filtered Members
+        members = Member.objects.filter(member_filters)
+
+        # Serialize all fields
+        serializer = MemberSerializer(members, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+    
+class FilteredSHGListAPIView(APIView):
+    """
+    Returns all SHG fields as JSON, filtered by cluster/group or region/zone/woreda, and/or date range,
+    with user-type based access control.
+    """
+
+    def get(self, request):
+        cluster = request.query_params.get('cluster')
+        shg = request.query_params.get('self_help_group')
+        region = request.query_params.get('region')
+        zone = request.query_params.get('zone')
+        woreda = request.query_params.get('woreda')
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        shg_filters = Q()
+        # member_filters = Q()
+
+        user = request.user
+        user_type = getattr(user, "user_type", None)
+
+        # User-based access control
+        if user_type == "facilitator":
+            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=user.weemaentities)
+            shg_filters &= Q(id__in=facilitated_groups.values_list('id', flat=True))
+        elif user_type == "cluster_manager":
+            managed_clusters = Cluster.objects.filter(cluster_manager=user.weemaentities)
+            groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
+            shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
+        elif user_type == "office_level_admin":
+            managed_clusters = Cluster.objects.filter(office_level_admin=user.weemaentities)
+            groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
+            shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
+        # Super admin and head office admin: no restriction
+
+        # Cluster/group filtering
+        if cluster:
+            shg_filters &= Q(cluster__id=cluster)
+            if shg:
+                shg_filters &= Q(id=shg)
+        # Region/zone/woreda filtering
+        elif region:
+            shg_filters &= Q(region__iexact=region)
+            if zone:
+                shg_filters &= Q(Zone__iexact=zone)
+            if woreda:
+                shg_filters &= Q(woreda__iexact=woreda)
+        # Only date filtering (if no cluster or region)
+        if start_date and end_date:
+            shg_filters &= Q(created_at__range=[start_date, end_date])
+
+        # Query filtered Members
+        shgs = SelfHelpGroup.objects.filter(shg_filters)
+
+        # Serialize all fields 
+        serializer = SelfHelpGroupSerializer(shgs, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)

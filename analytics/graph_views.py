@@ -187,13 +187,18 @@ class GroupLevelFinancialMetricsAPIView(APIView):
 
 class DumpAllDataView(APIView):
     def get(self, request, *args, **kwargs):
-        start_date_str = request.query_params.get('start_date', None)
-        end_date_str = request.query_params.get('end_date', None)
-        cluster = request.query_params.get('cluster', None)
-        facilitator = request.query_params.get('facilitator', None)
+   
+        cluster = request.query_params.get('cluster')
+        shg = request.query_params.get('self_help_group')
+        region = request.query_params.get('region')
+        zone = request.query_params.get('zone')
+        woreda = request.query_params.get('woreda')
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+        facilitator = request.query_params.get('facilitator')
         
         # Extract data using your function (which returns dict of 2D arrays)
-        data = dump_all_data_report(start_date=start_date_str, end_date=end_date_str, cluster=cluster, facilitator=facilitator)
+        data = dump_all_data_report(start_date=start_date, end_date=end_date, cluster=cluster, facilitator=facilitator, shg=shg, region=region, zone=zone, woreda=woreda)
 
         # Create a BytesIO stream to hold the ZIP file
         zip_buffer = BytesIO()

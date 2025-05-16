@@ -10,7 +10,7 @@ class CustomUser(AbstractUser):
         ('report_super_admin', 'REPORT_SUPER_ADMIN'),
         ('facilitator', 'FACILITATOR'),
         ('cluster_manager', 'CLUSTER_MANAGER'),
-        ('shg_lead', 'SHG_LEAD'),  
+        ('head_office_admin', 'HEAD_OFFICE_ADMIN'),  
     ]
     user_type = models.CharField(max_length=40, choices=USER_TYPES)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

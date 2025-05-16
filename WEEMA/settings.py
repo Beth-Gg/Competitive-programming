@@ -42,6 +42,7 @@ CORS_ALLOW_CREDENTIALS = True
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '*']
 CORS_ALLOW_HEADERS = ['*']
 DEBUG = env("DEBUG")
+DEBUG=True
 
 
 # Application definition
@@ -63,7 +64,8 @@ INSTALLED_APPS = [
     "cluster_management",
     "analytics",
     "data_collection",
-    "meeting_tracker"
+    "meeting_tracker",
+    "django_crontab"
 ]
 
 MIDDLEWARE = [
@@ -121,6 +123,9 @@ DATABASES = {
         'NAME': env('DB_NAME'),
         'USER':env('DB_USERNAME'),
         'PASSWORD': env('DB_PASSWORD'),
+        # 'HOST':env('DB_HOST'),
+        # 'PORT': env('DB_PORT'),
+        # 'PORT': env('DB_PASSWORD'),
         'HOST': 'localhost',
         'PORT': 5432,       
     }
@@ -174,6 +179,11 @@ SWAGGER_SETTINGS = {
    'USE_SESSION_AUTH': False
 }
 
+##############
+ALLOWED_HOSTS = ['*']  # only for local dev, not secure for production
+################
+
+
 EMAIL = env('EMAIL_HOST_USER')
 
 #Email Configuration
@@ -184,3 +194,4 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = env('EMAIL_HOST_USER')
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD')
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL')
+

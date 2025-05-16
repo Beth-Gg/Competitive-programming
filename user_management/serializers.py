@@ -4,6 +4,8 @@ from .models import CustomUser, WEEMAEntities
 from django.db import transaction
 
 class CustomUserSerializer(serializers.ModelSerializer):
+    gender = serializers.SerializerMethodField()
+
     class Meta:
         model = CustomUser
         fields = [
@@ -14,11 +16,22 @@ class CustomUserSerializer(serializers.ModelSerializer):
             'email',
             'password',
             'user_type',
-            'can_download_report'
+            'can_download_report',
+            'gender'
         ]
         extra_kwargs = {
             'password': {'write_only': True}
         }
+    
+    # def validate(self, data):
+    #     # if data.get('password') != data.get('confirm_password'):
+    #         raise serializers.ValidationError({"confirm_password": "Passwords do not match."})
+    #     return data
+    def get_gender(self, obj):
+        try:
+            return obj.weemaentities.gender
+        except WEEMAEntities.DoesNotExist:
+            return None
 
     def create(self, validated_data):
         user_type = validated_data.get('user_type')
@@ -78,14 +91,22 @@ class WEEMAEntitiesSerializer(serializers.ModelSerializer):
         ]
 
     def create(self, validated_data):
-        user_data = validated_data.pop('user')
-
+        user_data = validated_data.pop('user')  
         try:
             with transaction.atomic():
-                user_data['is_active'] = True 
+                user_data['is_active'] = True
                 user = CustomUserSerializer.create(CustomUserSerializer(), validated_data=user_data)
-
                 weema_entity = WEEMAEntities.objects.create(user=user, **validated_data)
         except Exception as e:
             raise serializers.ValidationError({"error": str(e)})
         return weema_entity
+
+class ChangePasswordSerializer(serializers.Serializer):
+    old_password = serializers.CharField(required=True)
+    new_password = serializers.CharField(required=True)
+    confirm_password = serializers.CharField(required=True)
+
+    def validate(self, data):
+        if data['new_password'] != data['confirm_password']:
+            raise serializers.ValidationError({"confirm_password": "New password and confirm password do not match."})
+        return data

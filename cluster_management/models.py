@@ -11,6 +11,13 @@ class Cluster(BaseModel):
     location = models.CharField(max_length=255, null=True, blank=True)
     cluster_manager = models.ForeignKey(WEEMAEntities, on_delete=models.SET_NULL, null=True, related_name="coordinated_clusters")
     description = models.TextField(blank=True, null=True)
+    office_level_admin = models.ForeignKey(
+        WEEMAEntities,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="administered_clusters"
+    )
 
     def increment_total_groups(self):
         self.total_groups += 1
@@ -23,6 +30,12 @@ class Cluster(BaseModel):
 
     def __str__(self):
         return self.cluster_name
+    
+    def delete(self, *args, **kwargs):
+        # Check if there are any groups associated with this cluster
+        if self.groups.exists():
+            raise ValidationError("Cannot delete cluster: all groups must be transferred to another cluster before deletion.")
+        super().delete(*args, **kwargs)
 
 
 
@@ -37,7 +50,7 @@ class SelfHelpGroup(BaseModel):
         blank=True,
         related_name="facilitated_groups"
     )
-    group_leader = models.ForeignKey(WEEMAEntities, on_delete=models.SET_NULL, null=True, related_name="led_groups")
+    # group_leader = models.ForeignKey(WEEMAEntities, on_delete=models.SET_NULL, null=True, related_name="led_groups")
     total_members = models.PositiveIntegerField(default=0)
     status = models.CharField(max_length=50, choices=[('Active', 'Active'), ('Inactive', 'Inactive')])
     location = models.CharField(max_length=255, null=True, blank=True)
@@ -81,8 +94,12 @@ class SelfHelpGroup(BaseModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):
-        cluster = self.cluster
+        if self.members.exists():
+            raise ValidationError("Cannot delete group: all members must be transferred to another group before deletion.")
         super().delete(*args, **kwargs)
+
+        # cluster = self.cluster
+        # super().delete(*args, **kwargs)
         # cluster.decrement_total_groups()
 
     def __str__(self):

@@ -21,7 +21,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             profile = WEEMAEntities.objects.get(user=user)
             verified = profile.verified
         except Exception as e:
-            token['profile_id'] = None
+            token['profile_id'] = None 
 
 
         if profile:

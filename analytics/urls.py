@@ -12,7 +12,10 @@ from .views import (
     RegionLevelReportView,
     ZoneLevelReportView,
     WoredaLevelReportView,
-    GroupFinancialSupportTotalAPIView
+    GroupFinancialSupportTotalAPIView,
+    FilteredSummaryReportView,
+    FilteredMemberListAPIView,
+    FilteredSHGListAPIView
 )
 from .graph_views import LocationAnalyticsGraphsPDFView, GroupLevelFinancialMetricsAPIView, DumpAllDataView
 
@@ -36,4 +39,7 @@ urlpatterns = [
     path('reports/dump-all-data', DumpAllDataView.as_view(), name="dump_all_data"),
     
     path('reports/group-financial-support/', GroupFinancialSupportTotalAPIView.as_view(), name='group-financial-support'),
+    path('reports/filtered-summary/', FilteredSummaryReportView.as_view(), name='filtered-summary-report'),
+    path('reports/filtered-members/', FilteredMemberListAPIView.as_view(), name='filtered-members'),
+    path('reports/filtered-groups/', FilteredSHGListAPIView.as_view(), name='filtered-groups')
 ]

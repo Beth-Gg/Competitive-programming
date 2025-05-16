@@ -315,37 +315,71 @@ def get_location_level_hh_report(start_date = None, end_date = None, cluster = N
     return csv_data
 
 
-def dump_all_data_report(start_date = None, end_date = None, cluster = None, facilitator = None):
+def dump_all_data_report(start_date = None, end_date = None, cluster = None, facilitator = None, shg=None, region= None, zone = None, woreda = None):
     
-    date_filter = Q()
-    if start_date and end_date:
-        try:
-            start_date = datetime.strptime(start_date, "%Y-%m-%d")
-            end_date = datetime.strptime(end_date, "%Y-%m-%d")
-            date_filter = Q(created_at__range=[start_date, end_date])
-        except Exception as e:
-            return {"error": str(e)}
+    # date_filter = Q()
+    # if start_date and end_date:
+    #     try:
+    #         start_date = datetime.strptime(start_date, "%Y-%m-%d")
+    #         end_date = datetime.strptime(end_date, "%Y-%m-%d")
+    #         date_filter = Q(created_at__range=[start_date, end_date])
+    #     except Exception as e:
+    #         return {"error": str(e)}
         
-    groups = SelfHelpGroup.objects.filter(cluster=cluster)
+    # groups = SelfHelpGroup.objects.filter(cluster=cluster)
     
+    # if cluster:
+    #     groups = SelfHelpGroup.objects.filter(cluster=cluster)
+    # elif facilitator:
+    #     groups = SelfHelpGroup.objects.filter(facilitator=facilitator)
+    # else:
+    #     groups = SelfHelpGroup.objects.all()
+    
+    # members = Member.objects.filter(group__in=groups)
+
+    shg_filters = Q()
+    member_filters = Q()
+
+    # Cluster/group filtering
     if cluster:
-        groups = SelfHelpGroup.objects.filter(cluster=cluster)
+        shg_filters &= Q(cluster__id=cluster)
+        member_filters &= Q(group__cluster__id=cluster)
+        if shg:
+            shg_filters &= Q(id=shg)
+            member_filters &= Q(group__id=shg)
     elif facilitator:
-        groups = SelfHelpGroup.objects.filter(facilitator=facilitator)
-    else:
-        groups = SelfHelpGroup.objects.all()
+        shg_filters &= Q(facilitator__id=facilitator)
+        member_filters &= Q(group__facilitator__id=facilitator)
+        if shg:
+            shg_filters &= Q(id=shg)
+            member_filters &= Q(group__id=shg)
+    # Region/zone/woreda filtering
+    elif region:
+        shg_filters &= Q(region__iexact=region)
+        member_filters &= Q(group__region__iexact=region)
+        if zone:
+            shg_filters &= Q(Zone__iexact=zone)
+            member_filters &= Q(group__Zone__iexact=zone)
+        if woreda:
+            shg_filters &= Q(woreda__iexact=woreda)
+            member_filters &= Q(group__woreda__iexact=woreda)
+    # Only date filtering (if no cluster or region)
+    if start_date and end_date:
+        shg_filters &= Q(created_at__range=[start_date, end_date])
+        member_filters &= Q(created_at__range=[start_date, end_date])
+
+    # Query filtered SHGs and Members
+    shgs = SelfHelpGroup.objects.filter(shg_filters)
+    members = Member.objects.filter(member_filters)
+
     
-    members = Member.objects.filter(group__in=groups)
-   
-    
-    
-    annual_member_data = AnnualData.objects.filter(member__in=members).filter(date_filter)
-    member_sixmonth_data = SixMonthData.objects.filter(member__in=members).filter(date_filter)
-    annual_childeren_status = AnnualChildrenStatus.objects.filter(member__in=members).filter(date_filter)
-    annual_group_status =AnnualSelfHelpGroupData.objects.filter(group__in=groups)
+    annual_member_data = AnnualData.objects.filter(member__in=members)
+    member_sixmonth_data = SixMonthData.objects.filter(member__in=members)
+    annual_childeren_status = AnnualChildrenStatus.objects.filter(member__in=members)
+    annual_group_status =AnnualSelfHelpGroupData.objects.filter(group__in=shgs)
     
     print("Members count:", members.count())
-    print("Number of groups:", groups.count())
+    print("Number of groups:", shgs.count())
     print("Number of annual member data entries:", annual_member_data.count())
     print("Number of six month data entries:", member_sixmonth_data.count())
     print("Number of annual children status entries:", annual_childeren_status.count())
