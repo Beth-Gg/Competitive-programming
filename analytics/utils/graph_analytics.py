@@ -1,9 +1,8 @@
 from django.db.models import Sum, Max, Avg, DecimalField, F
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Cast
 from cluster_management.models import SelfHelpGroup, Member
 from data_collection.models import AnnualData, SixMonthData, AnnualSelfHelpGroupData, AnnualSelfHelpGroupData
 from django.utils.dateparse import parse_datetime
-from django.db.models.functions import Cast
 from django.utils.timezone import now
 from dateutil.relativedelta import relativedelta
 from datetime import timedelta

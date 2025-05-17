@@ -316,26 +316,6 @@ def get_location_level_hh_report(start_date = None, end_date = None, cluster = N
 
 
 def dump_all_data_report(start_date = None, end_date = None, cluster = None, facilitator = None, shg=None, region= None, zone = None, woreda = None):
-    
-    # date_filter = Q()
-    # if start_date and end_date:
-    #     try:
-    #         start_date = datetime.strptime(start_date, "%Y-%m-%d")
-    #         end_date = datetime.strptime(end_date, "%Y-%m-%d")
-    #         date_filter = Q(created_at__range=[start_date, end_date])
-    #     except Exception as e:
-    #         return {"error": str(e)}
-        
-    # groups = SelfHelpGroup.objects.filter(cluster=cluster)
-    
-    # if cluster:
-    #     groups = SelfHelpGroup.objects.filter(cluster=cluster)
-    # elif facilitator:
-    #     groups = SelfHelpGroup.objects.filter(facilitator=facilitator)
-    # else:
-    #     groups = SelfHelpGroup.objects.all()
-    
-    # members = Member.objects.filter(group__in=groups)
 
     shg_filters = Q()
     member_filters = Q()
@@ -491,3 +471,4 @@ def dump_all_data_report(start_date = None, end_date = None, cluster = None, fac
         "children_status": children_status_list,
         "group_status": group_status_list
     } 
+

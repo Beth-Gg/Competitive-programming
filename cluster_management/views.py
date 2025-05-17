@@ -27,30 +27,26 @@ class ClusterViewSet(ModelViewSet):
     
     def get_queryset(self):
         queryset = Cluster.objects.all().order_by('-updated_at')
-        # profile_id = self.request.query_params.get('profile_id', None)
         user = self.request.user
-        profile_id = user.id
-        print("what i got from cluster", self.request.user.user_type)
+        if user.user_type == "super_admin" or user.user_type == "head_office_admin":
+            return queryset
+        print(user.id)
+        entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        entity_id = entity.id
+        print("entity", entity_id)
+        user_type = entity.user.user_type
+        print(user_type)
 
-
-
-        if profile_id:
-            entity = WEEMAEntities.objects.filter(id=profile_id).first()
-            if not entity:
-                return Cluster.objects.none()
-            else:
-                user_type = entity.user.user_type
-                if user_type == "facilitator":
-                    queryset = queryset.filter(facilitator=profile_id)
-                elif user_type == "cluster_manager":
-                    queryset = queryset.filter(cluster_manager=profile_id)
-                elif user_type == "report_super_admin":
-                    queryset = queryset.filter(office_level_admin=profile_id)
+        if user_type == "facilitator":
+            queryset = queryset.filter(facilitator=entity_id)
+        elif user_type == "cluster_manager":
+            queryset = queryset.filter(cluster_manager=entity_id)
+        elif user_type == "report_super_admin":
+            queryset = queryset.filter(office_level_admin=entity_id)
                 # super_admin and head_office_admin see all
-                else:
-                    pass
         else:
-            print("No profile ID provided, returning all groups.")
+            pass
+
         return queryset
 
 
@@ -66,30 +62,27 @@ class SelfHelpGroupViewSet(ModelViewSet):
     
     def get_queryset(self):
         queryset = SelfHelpGroup.objects.all().order_by('-updated_at')
-        profile_id = self.request.query_params.get('profile_id', None)
-        print(self.request.user.user_type)
 
         user = self.request.user
-        profile_id = user.id
-        print("what i got from group", self.request.user.user_type)
+        if user.user_type == "super_admin" or user.user_type == "head_office_admin":
+            return queryset
+        
+        print(user.id)
+        entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        entity_id = entity.id
+        print("entity", entity_id)
+        user_type = entity.user.user_type
+        print(user_type)
+        
 
-        if profile_id:
-            
-            entity = WEEMAEntities.objects.filter(id=profile_id).first()
-            if not entity:
-                return SelfHelpGroup.objects.none()
-            else:
-                if entity.user.user_type == "facilitator":
-                    queryset = queryset.filter(cluster__facilitator=profile_id)
-                elif entity.user.user_type == "cluster_manager":
-                    queryset = queryset.filter(cluster__cluster_manager=profile_id)
-                elif entity.user.user_type == "report_super_admin":
-                    queryset = queryset.filter(cluster__office_level_admin=profile_id)
-                else:
-                    pass
+        if entity.user.user_type == "facilitator":
+            queryset = queryset.filter(cluster__facilitator=entity_id)
+        elif entity.user.user_type == "cluster_manager":
+            queryset = queryset.filter(cluster__cluster_manager=entity_id)
+        elif entity.user.user_type == "report_super_admin":
+            queryset = queryset.filter(cluster__office_level_admin=entity_id)
         else:
-            print("No profile ID provided, returning all groups.")
-            
+            pass         
 
         return queryset
 
@@ -116,27 +109,23 @@ class MemberViewSet(ModelViewSet):
     
     def get_queryset(self):
         queryset = Member.objects.all().order_by('-updated_at')
-        # profile_id = self.request.query_params.get('profile_id', None)
-
         user = self.request.user
-        profile_id = user.id
-        print("what i got from member", self.request.user.user_type)
-        if profile_id:
-            
-            entity = WEEMAEntities.objects.filter(id=profile_id).first()
-            if not entity:
-                return Member.objects.none()
-            else:
-                if entity.user.user_type == "facilitator":
-                    queryset = queryset.filter(group__cluster__facilitator = profile_id)
-                elif entity.user.user_type == "cluster_manager":
-                    queryset = queryset.filter(group__cluster__cluster_manager = profile_id)
-                elif entity.user.user_type == "report_super_admin":
-                    queryset = queryset.filter(group__cluster__office_level_admin = profile_id)
-                else:
-                    pass
+        print(user.id)
+        entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        entity_id = entity.id
+        print("entity", entity_id)
+        user_type = entity.user.user_type
+        print(user_type)
+ 
+        if entity.user.user_type == "facilitator":
+            queryset = queryset.filter(group__cluster__facilitator = entity_id)
+        elif entity.user.user_type == "cluster_manager":
+            queryset = queryset.filter(group__cluster__cluster_manager = entity_id)
+        elif entity.user.user_type == "report_super_admin":
+            queryset = queryset.filter(group__cluster__office_level_admin = entity_id)
         else:
-            print("No profile ID provided, returning all groups.")    
+                    pass
+    
 
         return queryset
 

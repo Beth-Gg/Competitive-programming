@@ -3,9 +3,8 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.db.models import Count, Sum, Avg, Max, Min, F, Q
 from data_collection.models import SixMonthData, AnnualData, AnnualChildrenStatus, AnnualSelfHelpGroupData
-from user_management.models import WEEMAEntities
+from user_management.models import WEEMAEntities, CustomUser
 from cluster_management.models import SelfHelpGroup, Cluster, Member
-from user_management.models import CustomUser
 from django.utils.dateparse import parse_datetime
 from django.contrib.auth.models import AnonymousUser
 from django.db.models.functions import TruncMonth
@@ -192,7 +191,6 @@ class DashboardMetricsView(APIView):
     Dashboard metrics based on user role (Super Admin, Cluster Admin, Group Admin).
     """
 
-    
     def get(self, request):
         # Determine user type
         user = request.user
@@ -201,7 +199,6 @@ class DashboardMetricsView(APIView):
         if not isinstance(request.user, AnonymousUser):
             user_type = user.user_type
         
-
         # Extract cluster_id or group_id from request query parameters
         cluster_id = request.query_params.get('cluster_id', None)
         group_id = request.query_params.get('group_id', None)
@@ -281,12 +278,9 @@ class DashboardMetricsView(APIView):
         filters = {}
         if start_date and end_date:
             filters['created_at__range'] = [start_date, end_date]
-        # if cluster_id:
-        #     filters['cluster'] = cluster_id  # Assuming users are linked to clusters
 
-        # Group by month and user type, then count new users
         growth_data = (
-            CustomUser.objects.filter(user_type__in=['facilitator', 'cluster_manager', 'shg_lead'], **filters)
+            CustomUser.objects.filter(user_type__in=['facilitator', 'cluster_manager'], **filters)
             .annotate(month=TruncMonth('created_at'))
             .values('month', 'user_type')
             .annotate(total_users=Count('id'))
@@ -949,67 +943,6 @@ class WoredaLevelReportView(APIView):
             'average_iga_capital': average_iga_capital,
         }, status=status.HTTP_200_OK)
 
-
-
-# class GroupFinancialSupportTotalAPIView(APIView):
-#     def get(self, request, *args, **kwargs):  
-#         start_date = request.query_params.get('start_date', None)  
-#         end_date = request.query_params.get('end_date', None) 
-         
-#         cluster = request.query_params.get('cluster', None)
-#         facilitator = request.query_params.get('facilitator', None)
-#         group_ids = request.query_params.getlist('group_ids', None)
-        
-#         region = request.query_params.get('region', None)
-#         zone = request.query_params.get('zone', None)
-#         woreda = request.query_params.get('woreda', None)
-        
-        
-        
-#         group_queryset = SelfHelpGroup.objects.all()
-        
-#         if cluster:
-#             group_queryset = group_queryset.filter(cluster = cluster)
-        
-#         if facilitator:
-#             group_queryset = group_queryset.filter(facilitator = facilitator)
-        
-#         if group_ids:
-#             group_queryset = group_queryset.filter(id__in=group_ids)
-        
-#         if region:
-#             group_queryset = group_queryset.filter(region = region)
-        
-#         if zone:
-#             group_queryset = group_queryset.filter(Zone = zone)
-        
-#         if woreda:
-#             group_queryset = group_queryset.filter(woreda = woreda)
-
-        
-        
-        
-#         queryset = AnnualSelfHelpGroupData.objects.filter(group__in=group_queryset)
-
-#         if start_date:
-#             start_date = parse_date(start_date)
-#             if start_date:
-#                 queryset = queryset.filter(created_at__gte=start_date)
-
-#         if end_date:
-#             end_date = parse_date(end_date)
-#             if end_date:
-#                 queryset = queryset.filter(created_at__lte=end_date)
-
-#         # Step 4: Aggregate the required fields
-#         data = queryset.aggregate(
-#             total_other_social_need_amount=Sum('other_social_need_amount', default=0),
-#             total_other_insurance_need_amount=Sum('other_insurance_need_amount', default=0),
-#             total_other_member_health_care_support_amount=Sum('other_member_health_care_support_amount', default=0),
-#             total_shg_member_health_care_support_amount=Sum('shg_member_health_care_support_amount', default=0),
-#         )
-
-#         return Response(data, status=status.HTTP_200_OK)
 
 class GroupFinancialSupportTotalAPIView(APIView):
     def get(self, request, *args, **kwargs):  

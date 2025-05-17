@@ -1,12 +1,10 @@
 import io
 from datetime import datetime
-
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.backends.backend_pdf import PdfPages
-
 from django.http import HttpResponse
 from django.utils.dateparse import parse_datetime
 from rest_framework.views import APIView
@@ -14,10 +12,14 @@ from rest_framework.response import Response
 from rest_framework import status
 from .utils.graph_analytics import get_location_level_graph_data, get_group_level_financial_metrics
 from .utils.analytics_util import dump_all_data_report
-from cluster_management.models import Cluster
 import csv
 import zipfile
 from io import BytesIO, StringIO
+from rest_framework.permissions import IsAuthenticated
+from cluster_management.models import Member, SelfHelpGroup, Cluster
+from data_collection.models import AnnualData, SixMonthData, AnnualChildrenStatus, AnnualSelfHelpGroupData
+from django.db.models import Avg, Max, Min, Sum, Count, Q
+
 
 
 class LocationAnalyticsGraphsPDFView(APIView):
@@ -65,29 +67,7 @@ class LocationAnalyticsGraphsPDFView(APIView):
 
         # Create a PdfPages object to compile multiple pages into a single PDF
         with PdfPages(buffer) as pdf:
-            
-            # def add_header(canvas, doc):
-            #     canvas.saveState()
-                
-            #     # Logo
-            #     logo_path = os.path.join(settings.BASE_DIR, 'logo_real.png')
-            #     if os.path.exists(logo_path):
-            #         canvas.drawImage(logo_path, 40, 500, width=80, height=80, preserveAspectRatio=True)
 
-            #     # Company Name
-            #     canvas.setFont("Helvetica-Bold", 16)
-            #     canvas.drawCentredString(400, 560, "WEEMA")
-
-            #     # Report Title
-            #     canvas.setFont("Helvetica", 12)
-            #     canvas.drawCentredString(400, 540, "Self Help Group (SHG) Data Summary Report")
-
-            #     # Report Date
-            #     canvas.setFont("Helvetica", 10)
-            #     canvas.drawCentredString(400, 520, f"Date of Report: {datetime.now().strftime('%Y-%m-%d')}")
-
-            #     canvas.restoreState()
-            # -------------------
             # Graph 1: Stacked Bar Graph (Groups and Members)
             fig1, ax1 = plt.subplots(figsize=(8, 6))
             x = np.arange(len(locations))
@@ -135,17 +115,6 @@ class LocationAnalyticsGraphsPDFView(APIView):
             fig3.tight_layout()
             pdf.savefig(fig3)
             plt.close(fig3)
-
-            # # Apply header to all pages
-            # from reportlab.pdfgen import canvas
-            # from reportlab.lib.pagesizes import landscape, letter
-            # import os
-            # from django.conf import settings
-           
-            # c = canvas.Canvas(pdf._file, pagesize=landscape(letter))
-            # add_header(c, pdf)
-            # c.showPage()
-            # c.save()
 
         # Get PDF data from buffer
         pdf_data = buffer.getvalue()
@@ -244,4 +213,132 @@ class DumpAllDataView(APIView):
         # Send the ZIP file as the response
         response = HttpResponse(zip_buffer, content_type='application/zip')
         response['Content-Disposition'] = 'attachment; filename="data.zip"'
+        return response
+
+class DumpAllDataCSVAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        # Create the HttpResponse object with CSV header.
+        response = HttpResponse(content_type='text/csv')
+        response['Content-Disposition'] = 'attachment; filename="all_data_dump.csv"'
+        writer = csv.writer(response)
+
+        # --- 1. Household Data Table ---
+        writer.writerow(['Household Data'])
+        writer.writerow([
+            'Created Date', 'Location', 'Total Household Size', 'Average Meals Per Day',
+            'Total Child Mortality', 'Total Child Morbidity', '% School Age Children In School'
+        ])
+        for member in Member.objects.select_related('group').all():
+            created_date = member.created_at.date() if member.created_at else ''
+            location = member.group.location if member.group else ''
+            hh_size = member.hh_size or 0
+
+            # Meals per day (average of children and adults if available)
+            annual = AnnualData.objects.filter(member=member).first()
+            avg_meals = ''
+            if annual:
+                meals = []
+                if hasattr(annual, 'meals_per_day_for_children'):
+                    meals.append(getattr(annual, 'meals_per_day_for_children', 0))
+                if hasattr(annual, 'meals_per_day_for_adults'):
+                    meals.append(getattr(annual, 'meals_per_day_for_adults', 0))
+                avg_meals = round(sum(meals) / len(meals), 2) if meals else ''
+
+            # Child mortality and morbidity
+            total_child_mortality = annual.mortality_children_under_5 if annual else ''
+            total_child_morbidity = getattr(annual, 'days_other_illness_children', '')
+
+            # % of school age children in school
+            children_status = AnnualChildrenStatus.objects.filter(member=member).first()
+            percent_in_school = ''
+            if children_status:
+                total = 0
+                in_school = 0
+                for i in range(1, 6):
+                    status = getattr(children_status, f'child_{i}_school_status', None)
+                    if status:
+                        total += 1
+                        if status == 'enrolled':
+                            in_school += 1
+                percent_in_school = round((in_school / total) * 100, 2) if total else ''
+
+            writer.writerow([
+                created_date, location, hh_size, avg_meals,
+                total_child_mortality, total_child_morbidity, percent_in_school
+            ])
+        writer.writerow([])  # Blank line between tables
+
+        # --- 2. Member Data Table ---
+        writer.writerow(['Member Data'])
+        writer.writerow([
+            'Created Date', 'Location', 'No of SHG Members', 'Max Loan Round Taken',
+            'Range of Individual IGA Capital', 'Amount of Loan from Other Sources',
+            'Loan Taken Per Category (Purpose)', "Range of Member's Regular Saving"
+        ])
+        for member in Member.objects.select_related('group').all():
+            created_date = member.created_at.date() if member.created_at else ''
+            location = member.group.location if member.group else ''
+            # No of SHG members in the same group
+            no_shg_members = member.group.members.count() if member.group else 0
+
+            # Max loan round taken
+            max_loan_round = AnnualData.objects.filter(member=member).aggregate(max_round=Max('loan_rounds_taken'))['max_round'] or 0
+
+            # Range of individual IGA capital (min, max from SixMonthData)
+            iga_capitals = SixMonthData.objects.filter(member=member).aggregate(
+                min_cap=Min('iga_capital'), max_cap=Max('iga_capital')
+            )
+            iga_range = f"{iga_capitals['min_cap'] or 0} - {iga_capitals['max_cap'] or 0}"
+
+            # Amount of loan from other sources (sum)
+            loan_other_sources = SixMonthData.objects.filter(member=member).aggregate(
+                total=Sum('loan_amount_from_other_sources')
+            )['total'] or 0
+
+            # Loan taken per category (purpose)
+            purposes = SixMonthData.objects.filter(member=member).values('purpose_of_loan').annotate(
+                total=Sum('loan_amount_received_shg')
+            )
+            loan_per_category = "; ".join([f"{p['purpose_of_loan']}: {p['total']}" for p in purposes if p['total']])
+
+            # Range of member's regular saving (min, max from AnnualData)
+            savings = AnnualData.objects.filter(member=member).aggregate(
+                min_saving=Min('total_savings'), max_saving=Max('total_savings')
+            )
+            saving_range = f"{savings['min_saving'] or 0} - {savings['max_saving'] or 0}"
+
+            writer.writerow([
+                created_date, location, no_shg_members, max_loan_round,
+                iga_range, loan_other_sources, loan_per_category, saving_range
+            ])
+        writer.writerow([])  # Blank line between tables
+
+        # --- 3. SHG Data Table ---
+        writer.writerow(['SHG Data'])
+        writer.writerow([
+            'Location', 'No of SHG', 'No of Members', 'Total HH Size',
+            'Total Saving', 'Total Capital', 'Total Loan Circulated',
+            'Average Group IGA Capital', 'Total Expenditure on Social Saving'
+        ])
+        for location in SelfHelpGroup.objects.exclude(location__isnull=True).exclude(location="").values_list('location', flat=True).distinct():
+            shgs = SelfHelpGroup.objects.filter(location=location)
+            no_shg = shgs.count()
+            members = Member.objects.filter(group__in=shgs)
+            no_members = members.count()
+            total_hh_size = members.aggregate(total=Sum('hh_size'))['total'] or 0
+            total_saving = AnnualData.objects.filter(member__in=members).aggregate(total=Sum('total_savings'))['total'] or 0
+            total_capital = SixMonthData.objects.filter(member__in=members).aggregate(total=Sum('iga_capital'))['total'] or 0
+            total_loan_circulated = SixMonthData.objects.filter(member__in=members).aggregate(total=Sum('loan_amount_received_shg'))['total'] or 0
+            avg_group_iga_capital = SixMonthData.objects.filter(member__in=members).aggregate(avg=Avg('iga_capital'))['avg'] or 0
+            total_expenditure_social = AnnualSelfHelpGroupData.objects.filter(group__in=shgs).aggregate(
+                total=Sum('expenditure_social_savings')
+            )['total'] or 0
+
+            writer.writerow([
+                location, no_shg, no_members, total_hh_size, total_saving,
+                total_capital, total_loan_circulated, avg_group_iga_capital, total_expenditure_social
+            ])
+
         return response
