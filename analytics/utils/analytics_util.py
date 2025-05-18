@@ -470,5 +470,7 @@ def dump_all_data_report(start_date = None, end_date = None, cluster = None, fac
         "six_month_data": six_month_data_list,
         "children_status": children_status_list,
         "group_status": group_status_list
-    } 
+    }
+
+ 
 

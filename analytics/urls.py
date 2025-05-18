@@ -15,7 +15,8 @@ from .views import (
     GroupFinancialSupportTotalAPIView,
     FilteredSummaryReportView,
     FilteredMemberListAPIView,
-    FilteredSHGListAPIView
+    FilteredSHGListAPIView,
+    DownloadFullDatabaseAPIView
 )
 from .graph_views import LocationAnalyticsGraphsPDFView, GroupLevelFinancialMetricsAPIView, DumpAllDataView, DumpAllDataCSVAPIView
 
@@ -37,8 +38,9 @@ urlpatterns = [
     path('reports/pdf/table/', LocationLevelAnalyticsPDFView.as_view(), name="pdf_table_report"),
     path('reports/pdf/graph/highlevel', LocationAnalyticsGraphsPDFView.as_view(), name="pdf_graph_heigh_level_report"),
     path('reports/pdf/graph/quality-control', GroupLevelFinancialMetricsAPIView.as_view(), name="pdf_graph_quality_control_report"),
-    path('reports/dump-all-data', DumpAllDataView.as_view(), name="dump_all_data"),
+    # path('reports/dump-all-data', DumpAllDataView.as_view(), name="dump_all_data"),
     path('reports/dump-report-csv', DumpAllDataCSVAPIView.as_view(), name="dump_report_data"),
+    path('reports/dump-all-data/', DownloadFullDatabaseAPIView.as_view(), name='download_full_database'),
 
     
     path('reports/group-financial-support/', GroupFinancialSupportTotalAPIView.as_view(), name='group-financial-support'),

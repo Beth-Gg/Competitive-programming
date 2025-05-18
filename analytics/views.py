@@ -18,6 +18,8 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter, landscape
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+import zipfile
+from io import BytesIO, StringIO
 
 from io import BytesIO
 from datetime import datetime
@@ -1262,3 +1264,56 @@ class FilteredSHGListAPIView(APIView):
         # Serialize all fields 
         serializer = SelfHelpGroupSerializer(shgs, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class DownloadFullDatabaseAPIView(APIView):
+    """
+    Endpoint to download all major tables as CSVs in a single ZIP file.
+    """
+    def get(self, request):
+        # Create a BytesIO stream to hold the ZIP file
+        zip_buffer = BytesIO()
+
+        with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+            # Helper to write a queryset to CSV and add to ZIP
+            def add_model_to_zip(model, filename, fields):
+                csv_file = StringIO()
+                writer = csv.writer(csv_file)
+                writer.writerow(fields)
+                for obj in model.objects.all():
+                    row = [getattr(obj, field, '') for field in fields]
+                    writer.writerow(row)
+                zip_file.writestr(filename, csv_file.getvalue().encode('utf-8'))
+
+            # Cluster
+            cluster_fields = [f.name for f in Cluster._meta.fields]
+            add_model_to_zip(Cluster, 'clusters.csv', cluster_fields)
+
+            # SelfHelpGroup
+            shg_fields = [f.name for f in SelfHelpGroup._meta.fields]
+            add_model_to_zip(SelfHelpGroup, 'self_help_groups.csv', shg_fields)
+
+            # Member
+            member_fields = [f.name for f in Member._meta.fields]
+            add_model_to_zip(Member, 'members.csv', member_fields)
+
+            # AnnualData
+            annual_fields = [f.name for f in AnnualData._meta.fields]
+            add_model_to_zip(AnnualData, 'annual_data.csv', annual_fields)
+
+            # SixMonthData
+            six_month_fields = [f.name for f in SixMonthData._meta.fields]
+            add_model_to_zip(SixMonthData, 'six_month_data.csv', six_month_fields)
+
+            # AnnualChildrenStatus
+            children_status_fields = [f.name for f in AnnualChildrenStatus._meta.fields]
+            add_model_to_zip(AnnualChildrenStatus, 'children_status.csv', children_status_fields)
+
+            # AnnualSelfHelpGroupData
+            group_status_fields = [f.name for f in AnnualSelfHelpGroupData._meta.fields]
+            add_model_to_zip(AnnualSelfHelpGroupData, 'group_status.csv', group_status_fields)
+
+        zip_buffer.seek(0)
+        response = HttpResponse(zip_buffer, content_type='application/zip')
+        response['Content-Disposition'] = 'attachment; filename="full_database_export.zip"'
+        return response
