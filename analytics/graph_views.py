@@ -19,7 +19,7 @@ from rest_framework.permissions import IsAuthenticated
 from cluster_management.models import Member, SelfHelpGroup, Cluster
 from data_collection.models import AnnualData, SixMonthData, AnnualChildrenStatus, AnnualSelfHelpGroupData
 from django.db.models import Avg, Max, Min, Sum, Count, Q
-
+from user_management.models import WEEMAEntities
 
 
 class LocationAnalyticsGraphsPDFView(APIView):
@@ -215,10 +215,45 @@ class DumpAllDataView(APIView):
         response['Content-Disposition'] = 'attachment; filename="data.zip"'
         return response
 
-class DumpAllDataCSVAPIView(APIView):
+
+class DownloadReportAPIView(APIView):
     # permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        user = request.user
+        entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        entity_id = entity.id if entity else None
+        user_type = getattr(user, "user_type", None)
+
+        # --- Filtering logic for each model ---
+        def get_member_queryset():
+            queryset = Member.objects.select_related('group').all()
+            if user_type in ["super_admin", "head_office_admin"]:
+                return queryset
+            if not entity_id:
+                return Member.objects.none()
+            if user_type == "facilitator":
+                return queryset.filter(group__facilitator=entity_id)
+            elif user_type == "cluster_manager":
+                return queryset.filter(group__cluster__cluster_manager=entity_id)
+            elif user_type == "report_super_admin":
+                return queryset.filter(group__cluster__office_level_admin=entity_id)
+            return Member.objects.none()
+
+        def get_shg_queryset():
+            queryset = SelfHelpGroup.objects.all()
+            if user_type in ["super_admin", "head_office_admin"]:
+                return queryset
+            if not entity_id:
+                return SelfHelpGroup.objects.none()
+            if user_type == "facilitator":
+                return queryset.filter(facilitator=entity_id)
+            elif user_type == "cluster_manager":
+                return queryset.filter(cluster__cluster_manager=entity_id)
+            elif user_type == "report_super_admin":
+                return queryset.filter(cluster__office_level_admin=entity_id)
+            return SelfHelpGroup.objects.none()
+
         # Create the HttpResponse object with CSV header.
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = 'attachment; filename="report.csv"'
@@ -230,7 +265,7 @@ class DumpAllDataCSVAPIView(APIView):
             'Created Date', 'Location', 'Total Household Size', 'Average Meals Per Day',
             'Total Child Mortality', 'Total Child Morbidity', '% School Age Children In School'
         ])
-        for member in Member.objects.select_related('group').all():
+        for member in get_member_queryset():
             created_date = member.created_at.date() if member.created_at else ''
             location = member.group.location if member.group else ''
             hh_size = member.hh_size or 0
@@ -277,7 +312,7 @@ class DumpAllDataCSVAPIView(APIView):
             'Range of Individual IGA Capital', 'Amount of Loan from Other Sources',
             'Loan Taken Per Category (Purpose)', "Range of Member's Regular Saving"
         ])
-        for member in Member.objects.select_related('group').all():
+        for member in get_member_queryset():
             created_date = member.created_at.date() if member.created_at else ''
             location = member.group.location if member.group else ''
             # No of SHG members in the same group
@@ -322,8 +357,8 @@ class DumpAllDataCSVAPIView(APIView):
             'Total Saving', 'Total Capital', 'Total Loan Circulated',
             'Average Group IGA Capital', 'Total Expenditure on Social Saving'
         ])
-        for location in SelfHelpGroup.objects.exclude(location__isnull=True).exclude(location="").values_list('location', flat=True).distinct():
-            shgs = SelfHelpGroup.objects.filter(location=location)
+        for location in get_shg_queryset().exclude(location__isnull=True).exclude(location="").values_list('location', flat=True).distinct():
+            shgs = get_shg_queryset().filter(location=location)
             no_shg = shgs.count()
             members = Member.objects.filter(group__in=shgs)
             no_members = members.count()
@@ -341,4 +376,57 @@ class DumpAllDataCSVAPIView(APIView):
                 total_capital, total_loan_circulated, avg_group_iga_capital, total_expenditure_social
             ])
 
+        return response
+    
+
+class DownloadFullDatabaseAPIView(APIView):
+    """
+    Endpoint to download all major tables as CSVs in a single ZIP file.
+    """
+    def get(self, request):
+        # Create a BytesIO stream to hold the ZIP file
+        zip_buffer = BytesIO()
+
+        with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+            # Helper to write a queryset to CSV and add to ZIP
+            def add_model_to_zip(model, filename, fields):
+                csv_file = StringIO()
+                writer = csv.writer(csv_file)
+                writer.writerow(fields)
+                for obj in model.objects.all():
+                    row = [getattr(obj, field, '') for field in fields]
+                    writer.writerow(row)
+                zip_file.writestr(filename, csv_file.getvalue().encode('utf-8'))
+
+            # Cluster
+            cluster_fields = [f.name for f in Cluster._meta.fields]
+            add_model_to_zip(Cluster, 'clusters.csv', cluster_fields)
+
+            # SelfHelpGroup
+            shg_fields = [f.name for f in SelfHelpGroup._meta.fields]
+            add_model_to_zip(SelfHelpGroup, 'self_help_groups.csv', shg_fields)
+
+            # Member
+            member_fields = [f.name for f in Member._meta.fields]
+            add_model_to_zip(Member, 'members.csv', member_fields)
+
+            # AnnualData
+            annual_fields = [f.name for f in AnnualData._meta.fields]
+            add_model_to_zip(AnnualData, 'annual_data.csv', annual_fields)
+
+            # SixMonthData
+            six_month_fields = [f.name for f in SixMonthData._meta.fields]
+            add_model_to_zip(SixMonthData, 'six_month_data.csv', six_month_fields)
+
+            # AnnualChildrenStatus
+            children_status_fields = [f.name for f in AnnualChildrenStatus._meta.fields]
+            add_model_to_zip(AnnualChildrenStatus, 'children_status.csv', children_status_fields)
+
+            # AnnualSelfHelpGroupData
+            group_status_fields = [f.name for f in AnnualSelfHelpGroupData._meta.fields]
+            add_model_to_zip(AnnualSelfHelpGroupData, 'group_status.csv', group_status_fields)
+
+        zip_buffer.seek(0)
+        response = HttpResponse(zip_buffer, content_type='application/zip')
+        response['Content-Disposition'] = 'attachment; filename="full_database_export.zip"'
         return response
