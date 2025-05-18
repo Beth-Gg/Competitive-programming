@@ -27,6 +27,7 @@ class ClusterViewSet(ModelViewSet):
     
     def get_queryset(self):
         queryset = Cluster.objects.all().order_by('-updated_at')
+        # return queryset
         user = self.request.user
         if user.user_type == "super_admin" or user.user_type == "head_office_admin":
             return queryset

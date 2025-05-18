@@ -959,17 +959,25 @@ class GroupFinancialSupportTotalAPIView(APIView):
 
         user = request.user
         user_type = getattr(user, "user_type", None)
+        # if user.user_type == "super_admin" or user.user_type == "head_office_admin":
+        #     return queryset
+        print("group financial support user type", user_type)
+        print("weema ", user.weemaentities)
+        
+        entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        entity_id = entity.id
+
 
         # User-based access control
         if user_type == "facilitator":
-            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=user.weemaentities)
+            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=entity_id)
             shg_filters &= Q(id__in=facilitated_groups.values_list('id', flat=True))
         elif user_type == "cluster_manager":
-            managed_clusters = Cluster.objects.filter(cluster_manager=user.weemaentities)
+            managed_clusters = Cluster.objects.filter(cluster_manager=entity_id)
             groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
             shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
-        elif user_type == "office_level_admin":
-            managed_clusters = Cluster.objects.filter(office_level_admin=user.weemaentities)
+        elif user_type == "report_super_admin":
+            managed_clusters = Cluster.objects.filter(office_level_admin=entity_id)
             groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
             shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
         # Super admin and head office admin: no restriction
@@ -1042,19 +1050,27 @@ class FilteredSummaryReportView(APIView):
         user = request.user
         # print(user)
         user_type = getattr(user, "user_type", None)
+        # if user.user_type == "super_admin" or user.user_type == "head_office_admin":
+        #     return queryset
+        print("filtered summary report user type", user_type)
+        print("weema ", user.weemaentities)
+
+        entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        entity_id = entity.id
+
 
         # User-based access control
         if user_type == "facilitator":
-            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=user.weemaentities)
+            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=entity_id)
             shg_filters &= Q(id__in=facilitated_groups.values_list('id', flat=True))
             member_filters &= Q(group__in=facilitated_groups)
         elif user_type == "cluster_manager":
-            managed_clusters = Cluster.objects.filter(cluster_manager=user.weemaentities)
+            managed_clusters = Cluster.objects.filter(cluster_manager=entity_id)
             groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
             shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
             member_filters &= Q(group__in=groups_in_clusters)
-        elif user_type == "office_level_admin":
-            managed_clusters = Cluster.objects.filter(office_level_admin=user.weemaentities)
+        elif user_type == "report_super_admin":
+            managed_clusters = Cluster.objects.filter(office_level_admin=entity_id)
             groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
             shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
             member_filters &= Q(group__in=groups_in_clusters)
@@ -1132,19 +1148,25 @@ class FilteredMemberListAPIView(APIView):
 
         user = request.user
         user_type = getattr(user, "user_type", None)
+        print("filtered member list user type", user_type)
+        print("weema ", user.weemaentities)
+
+        entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        entity_id = entity.id
+
 
         # User-based access control
         if user_type == "facilitator":
-            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=user.weemaentities)
+            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=entity_id)
             shg_filters &= Q(id__in=facilitated_groups.values_list('id', flat=True))
             member_filters &= Q(group__in=facilitated_groups)
         elif user_type == "cluster_manager":
-            managed_clusters = Cluster.objects.filter(cluster_manager=user.weemaentities)
+            managed_clusters = Cluster.objects.filter(cluster_manager=entity_id)
             groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
             shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
             member_filters &= Q(group__in=groups_in_clusters)
-        elif user_type == "office_level_admin":
-            managed_clusters = Cluster.objects.filter(office_level_admin=user.weemaentities)
+        elif user_type == "report_super_admin":
+            managed_clusters = Cluster.objects.filter(office_level_admin=entity_id)
             groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
             shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
             member_filters &= Q(group__in=groups_in_clusters)
@@ -1198,17 +1220,22 @@ class FilteredSHGListAPIView(APIView):
 
         user = request.user
         user_type = getattr(user, "user_type", None)
+        print("filtered shg list user type", user_type)
+        print("weema ", user.weemaentities)
+
+        entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        entity_id = entity.id
 
         # User-based access control
         if user_type == "facilitator":
-            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=user.weemaentities)
+            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=entity_id)
             shg_filters &= Q(id__in=facilitated_groups.values_list('id', flat=True))
         elif user_type == "cluster_manager":
-            managed_clusters = Cluster.objects.filter(cluster_manager=user.weemaentities)
+            managed_clusters = Cluster.objects.filter(cluster_manager=entity_id)
             groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
             shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
-        elif user_type == "office_level_admin":
-            managed_clusters = Cluster.objects.filter(office_level_admin=user.weemaentities)
+        elif user_type == "report_super_admin":
+            managed_clusters = Cluster.objects.filter(office_level_admin=entity_id)
             groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
             shg_filters &= Q(id__in=groups_in_clusters.values_list('id', flat=True))
         # Super admin and head office admin: no restriction

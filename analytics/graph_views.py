@@ -216,12 +216,12 @@ class DumpAllDataView(APIView):
         return response
 
 class DumpAllDataCSVAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+    # permission_classes = [IsAuthenticated]
 
     def get(self, request):
         # Create the HttpResponse object with CSV header.
         response = HttpResponse(content_type='text/csv')
-        response['Content-Disposition'] = 'attachment; filename="all_data_dump.csv"'
+        response['Content-Disposition'] = 'attachment; filename="report.csv"'
         writer = csv.writer(response)
 
         # --- 1. Household Data Table ---
