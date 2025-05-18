@@ -33,13 +33,15 @@ class ClusterViewSet(ModelViewSet):
             return queryset
         print(user.id)
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        if not entity:
+            return Cluster.objects.none()
         entity_id = entity.id
         print("entity", entity_id)
         user_type = entity.user.user_type
         print(user_type)
 
         if user_type == "facilitator":
-            queryset = queryset.filter(facilitator=entity_id)
+            queryset = Cluster.ojects.none()
         elif user_type == "cluster_manager":
             queryset = queryset.filter(cluster_manager=entity_id)
         elif user_type == "report_super_admin":
@@ -56,7 +58,7 @@ class SelfHelpGroupViewSet(ModelViewSet):
     queryset = SelfHelpGroup.objects.all().order_by('-updated_at')
     serializer_class = SelfHelpGroupSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ['status', 'location', 'cluster', 'facilitator', 'longitude', 'latitude', 'location']
+    filterset_fields = ['status', 'location', 'cluster', 'facilitator', 'longitude', 'latitude', 'location', 'Zone', 'woreda', 'region']
     search_fields = ['group_name', 'location', 'facilitator']
     ordering_fields = ['group_name', 'total_members', 'created_at', 'updated_at']
     
@@ -70,6 +72,8 @@ class SelfHelpGroupViewSet(ModelViewSet):
         
         print(user.id)
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        if not entity:
+            return SelfHelpGroup.objects.none()
         entity_id = entity.id
         print("entity", entity_id)
         user_type = entity.user.user_type
@@ -77,7 +81,7 @@ class SelfHelpGroupViewSet(ModelViewSet):
         
 
         if entity.user.user_type == "facilitator":
-            queryset = queryset.filter(cluster__facilitator=entity_id)
+            queryset = queryset.filter(facilitator=entity_id)
         elif entity.user.user_type == "cluster_manager":
             queryset = queryset.filter(cluster__cluster_manager=entity_id)
         elif entity.user.user_type == "report_super_admin":
@@ -86,6 +90,14 @@ class SelfHelpGroupViewSet(ModelViewSet):
             pass         
 
         return queryset
+    
+    def destroy(self, request, *args, **kwargs):
+        try:
+            instance = self.get_object()
+            self.perform_destroy(instance)
+            return Response({"message": "Group deleted successfully."}, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
 # Member ViewSet
@@ -113,19 +125,21 @@ class MemberViewSet(ModelViewSet):
         user = self.request.user
         print(user.id)
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        if not entity:
+            return Member.objects.none()
         entity_id = entity.id
         print("entity", entity_id)
         user_type = entity.user.user_type
         print(user_type)
  
         if entity.user.user_type == "facilitator":
-            queryset = queryset.filter(group__cluster__facilitator = entity_id)
+            queryset = queryset.filter(group__facilitator = entity_id)
         elif entity.user.user_type == "cluster_manager":
             queryset = queryset.filter(group__cluster__cluster_manager = entity_id)
         elif entity.user.user_type == "report_super_admin":
             queryset = queryset.filter(group__cluster__office_level_admin = entity_id)
         else:
-                    pass
+            pass
     
 
         return queryset

@@ -44,13 +44,10 @@ class SixMonthData(BaseModel):
     purpose_of_loan = models.CharField(max_length=50, choices=PURPOSE_CHOICES)
     approx_monthly_personal_income = models.DecimalField(max_digits=10, decimal_places=2)
     approx_monthly_household_income = models.DecimalField(max_digits=10, decimal_places=2)
-    meals_per_day_for_children = models.IntegerField()
-    meals_per_day_for_adults = models.IntegerField()
     days_diarrhea_children = models.IntegerField()
     days_other_illness_children = models.IntegerField()
     days_diarrhea_others = models.IntegerField()
     days_other_illness_others = models.IntegerField()
-    number_of_weekly_meeting_missed = models.IntegerField(default = 0)
     is_active = models.BooleanField(default=True)
 
 class AnnualData(BaseModel):
@@ -79,16 +76,6 @@ class AnnualData(BaseModel):
         ("others", "Others"),
     ]
 
-    # Choices for Drinking Water
-    DRINKING_WATER_CHOICES = [
-        ("piped_inside", "Piped Water Inside the House"),
-        ("piped_outside", "Piped Water Outside the House"),
-        ("water_point", "Water Point"),
-        ("protected_well", "Protected Well"),
-        ("unprotected_well", "Unprotected Well"),
-        ("river_stream", "River/Stream"),
-        ("other", "Other (Specify)"),
-    ]
     
     # Choices for IGA Activities
     IGA_ACTIVITY_CHOICES = [
@@ -201,21 +188,17 @@ class AnnualData(BaseModel):
 
     # Model Fields
     member  = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="annual_data_members")
-    education_level = models.CharField(max_length=100, choices=EDUCATION_LEVEL_CHOICES)
+    education_level = models.CharField(max_length=100, choices=EDUCATION_LEVEL_CHOICES, default="No literacy")
     marital_status = models.CharField(max_length=50, choices=MARITAL_STATUS_CHOICES)
     family_size = models.IntegerField()
     household_size = models.IntegerField()
     total_savings = models.DecimalField(max_digits=10, decimal_places=2)
     loan_rounds_taken = models.IntegerField()
     estimated_value_of_household_assets = models.DecimalField(max_digits=15, decimal_places=2)
-    household_decision_making = models.CharField(max_length=50, choices=DECISION_MAKING_CHOICES, verbose_name="Household Decision Making")
-    community_decision_making = models.CharField(max_length=50, choices=DECISION_MAKING_CHOICES, verbose_name="Community Decision Making")
     mortality_children_under_5 = models.IntegerField()
     mortality_other_household_members = models.IntegerField()
     housing = models.CharField(max_length=50, choices=HOUSING_CHOICES)
-    have_latrine = models.BooleanField(default=False, verbose_name="Have Latrine?")
     electricity = models.BooleanField(default=False, verbose_name="Electricity?")
-    drinking_water = models.CharField(max_length=50, choices=DRINKING_WATER_CHOICES, verbose_name="Drinking Water Source")
     
     
     
@@ -329,7 +312,6 @@ class AnnualSelfHelpGroupData(BaseModel):
     amount_loans_written_off = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     amount_invested_in_group_iga = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     group_iga_code1 = models.CharField(max_length=50, blank=True, null=True)
-    description = models.TextField(blank=True, null=True)
     income_social_savings = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     expenditure_social_savings = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     num_shg_members_social_support = models.PositiveIntegerField(default=0)
@@ -338,7 +320,6 @@ class AnnualSelfHelpGroupData(BaseModel):
     min_monthly_personal = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     training_received_per_year = models.PositiveIntegerField(default=0) 
     shg_member_health_care_support_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    other_member_health_care_support_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     other_insurance_need_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     other_social_need_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     others = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)

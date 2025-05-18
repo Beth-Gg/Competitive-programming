@@ -267,12 +267,6 @@ def get_location_level_hh_report(start_date = None, end_date = None, cluster = N
             AnnualData.objects.filter(member__in=members).filter(date_filter).aggregate(total=Sum("household_size", output_field=DecimalField()))["total"] or 0
         )
 
-        avg_meals_per_day = (
-            SixMonthData.objects.filter(member__in=members).filter(date_filter)
-            .aggregate(
-                avg_meals=Avg(F("meals_per_day_for_children") + F("meals_per_day_for_adults"), output_field=DecimalField())
-            )["avg_meals"]
-        )
 
         total_child_morbidity = (
             SixMonthData.objects.filter(member__in=members).filter(date_filter)
@@ -368,9 +362,9 @@ def dump_all_data_report(start_date = None, end_date = None, cluster = None, fac
     # Prepare lists for each section
     annual_data_list = [
         ["region", "zone", "woreda", "group","member", "dob", "gender", "education_level", "marital_status", "family_size", "household_size", 
-         "total_savings", "loan_rounds_taken", "estimated_value_of_household_assets", "household_decision_making",
-         "community_decision_making", "mortality_children_under_5", "mortality_other_household_members", 
-         "housing", "have_latrine", "electricity", "drinking_water",
+         "total_savings", "loan_rounds_taken", "estimated_value_of_household_assets",
+          "mortality_children_under_5", "mortality_other_household_members", 
+         "housing", "electricity",
          
          "floor_material", "main_light_source",
          
@@ -385,10 +379,10 @@ def dump_all_data_report(start_date = None, end_date = None, cluster = None, fac
         annual_data_list.append([data.member.group.region, data.member.group.Zone, data.member.group.woreda, data.member.group.group_name, data.member.first_name + " " + data.member.last_name, data.member.dob, data.member.gender, data.education_level, 
                                  data.marital_status, data.family_size, data.household_size, 
                                  data.total_savings, data.loan_rounds_taken, 
-                                 data.estimated_value_of_household_assets, data.household_decision_making, 
-                                 data.community_decision_making, data.mortality_children_under_5, 
+                                 data.estimated_value_of_household_assets,  
+                                 data.mortality_children_under_5, 
                                  data.mortality_other_household_members, data.housing, 
-                                 data.have_latrine, data.electricity, data.drinking_water,
+                                  data.electricity,
                                  data.floor_material,
                                 data.main_light_source,
                                 data.consumed_tomatoes,
@@ -413,7 +407,7 @@ def dump_all_data_report(start_date = None, end_date = None, cluster = None, fac
     six_month_data_list = [
         [ "region", "zone", "woreda", "group", "member", "active_iga", "iga_activity_code", "iga_capital", "loan_amount_received_shg", 
          "loan_source_code", "loan_amount_from_other_sources", "purpose_of_loan", "approx_monthly_personal_income",
-         "approx_monthly_household_income", "meals_per_day_for_children", "meals_per_day_for_adults", 
+         "approx_monthly_household_income",
          "days_diarrhea_children", "days_other_illness_children", "days_diarrhea_others", "days_other_illness_others"]
     ]
 
@@ -422,7 +416,7 @@ def dump_all_data_report(start_date = None, end_date = None, cluster = None, fac
                                     data.loan_amount_received_shg, data.loan_source_code, 
                                     data.loan_amount_from_other_sources, data.purpose_of_loan, 
                                     data.approx_monthly_personal_income, data.approx_monthly_household_income, 
-                                    data.meals_per_day_for_children, data.meals_per_day_for_adults, 
+                                    
                                     data.days_diarrhea_children, data.days_other_illness_children, 
                                     data.days_diarrhea_others, data.days_other_illness_others])
 
@@ -446,9 +440,9 @@ def dump_all_data_report(start_date = None, end_date = None, cluster = None, fac
     group_status_list = [
         ["region", "zone", "woreda","group", "amount_regular_saving", "shg_capital", "num_members_taken_loan", "smallest_loan_given", 
          "largest_loan_given", "amount_loans_written_off", "amount_invested_in_group_iga", "group_iga_code1", 
-         "description", "income_social_savings", "expenditure_social_savings", "num_shg_members_social_support", 
+          "income_social_savings", "expenditure_social_savings", "num_shg_members_social_support", 
          "num_people_outside_shg_social_support", "num_other_supporting_institutions", "min_monthly_personal", 
-         "training_received_per_year", "shg_member_health_care_support_amount", "other_member_health_care_support_amount", 
+         "training_received_per_year", "shg_member_health_care_support_amount", 
          "other_insurance_need_amount", "other_social_need_amount", "others", "training_received_in_year"]
     ]
 
@@ -457,11 +451,11 @@ def dump_all_data_report(start_date = None, end_date = None, cluster = None, fac
                                   status.num_members_taken_loan, status.smallest_loan_given, 
                                   status.largest_loan_given, status.amount_loans_written_off, 
                                   status.amount_invested_in_group_iga, status.group_iga_code1, 
-                                  status.description, status.income_social_savings, status.expenditure_social_savings, 
+                                   status.income_social_savings, status.expenditure_social_savings, 
                                   status.num_shg_members_social_support, status.num_people_outside_shg_social_support, 
                                   status.num_other_supporting_institutions, status.min_monthly_personal, 
                                   status.training_received_per_year, status.shg_member_health_care_support_amount, 
-                                  status.other_member_health_care_support_amount, status.other_insurance_need_amount, 
+                                  status, status.other_insurance_need_amount, 
                                   status.other_social_need_amount, status.others, status.training_received_in_year])
 
     # Return the data as a dictionary with corresponding lists

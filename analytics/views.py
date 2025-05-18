@@ -508,13 +508,7 @@ class MemberDataReportView(APIView):
         children_status = AnnualChildrenStatus.objects.filter(member=member).order_by('-created_at').first()
 
         total_household_size = annual_data.household_size if annual_data else None
-        avg_meals_per_day = (
-            six_month_data.aggregate(
-                avg_meals=Avg(F("meals_per_day_for_children") + F("meals_per_day_for_adults"))
-            )["avg_meals"]
-            if six_month_data != None
-            else None
-        )
+        
         total_child_morbidity = (
             six_month_data.aggregate(
                 morbidity=Sum(F("days_diarrhea_children") + F("days_other_illness_children"))

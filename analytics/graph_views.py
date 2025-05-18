@@ -11,7 +11,6 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from .utils.graph_analytics import get_location_level_graph_data, get_group_level_financial_metrics
-from .utils.analytics_util import dump_all_data_report
 import csv
 import zipfile
 from io import BytesIO, StringIO
@@ -45,10 +44,19 @@ class LocationAnalyticsGraphsPDFView(APIView):
         end_date = parse_datetime(end_date_str) if end_date_str else None
 
         # Get aggregated analytics per location
-        analytics = get_location_level_graph_data(start_date=start_date, end_date=end_date, cluster=cluster, region=region, zone=zone, woreda=woreda)
-        
+        analytics = get_location_level_graph_data(
+            user=request.user,
+            start_date=start_date,
+            end_date=end_date,
+            cluster=cluster,
+            region=region,
+            zone=zone,
+            woreda=woreda
+        )
+        if "error" in analytics:
+            return Response(analytics, status=status.HTTP_400_BAD_REQUEST)
         if json:
-            return Response(analytics, status = status.HTTP_200_OK)
+            return Response(analytics, status=status.HTTP_200_OK)
 
         # Sort locations for consistent ordering
         locations = sorted(analytics.keys())
@@ -154,68 +162,6 @@ class GroupLevelFinancialMetricsAPIView(APIView):
         return Response(analytics_result, status=status.HTTP_200_OK)
 
 
-class DumpAllDataView(APIView):
-    def get(self, request, *args, **kwargs):
-   
-        cluster = request.query_params.get('cluster')
-        shg = request.query_params.get('self_help_group')
-        region = request.query_params.get('region')
-        zone = request.query_params.get('zone')
-        woreda = request.query_params.get('woreda')
-        start_date = request.query_params.get('start_date')
-        end_date = request.query_params.get('end_date')
-        facilitator = request.query_params.get('facilitator')
-        
-        # Extract data using your function (which returns dict of 2D arrays)
-        data = dump_all_data_report(start_date=start_date, end_date=end_date, cluster=cluster, facilitator=facilitator, shg=shg, region=region, zone=zone, woreda=woreda)
-
-        # Create a BytesIO stream to hold the ZIP file
-        zip_buffer = BytesIO()
-
-        # Create a ZIP file in memory
-        with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
-            # Prepare the 'annual_data' CSV file
-            annual_csv_file = StringIO()
-            writer = csv.writer(annual_csv_file)
-            for row in data["annual_data"]:
-                writer.writerow(row)
-            # Encode to bytes and write to ZIP
-            annual_bytes = annual_csv_file.getvalue().encode('utf-8')
-            zip_file.writestr("annual_data.csv", annual_bytes)
-
-            # Prepare the 'six_month_data' CSV file
-            six_month_csv_file = StringIO()
-            writer = csv.writer(six_month_csv_file)
-            for row in data["six_month_data"]:
-                writer.writerow(row)
-            six_month_bytes = six_month_csv_file.getvalue().encode('utf-8')
-            zip_file.writestr("six_month_data.csv", six_month_bytes)
-
-            # Prepare the 'children_status' CSV file
-            children_status_csv_file = StringIO()
-            writer = csv.writer(children_status_csv_file)
-            for row in data["children_status"]:
-                writer.writerow(row)
-            children_status_bytes = children_status_csv_file.getvalue().encode('utf-8')
-            zip_file.writestr("children_status.csv", children_status_bytes)
-
-            # Prepare the 'group_status' CSV file
-            group_status_csv_file = StringIO()
-            writer = csv.writer(group_status_csv_file)
-            for row in data["group_status"]:
-                writer.writerow(row)
-            group_status_bytes = group_status_csv_file.getvalue().encode('utf-8')
-            zip_file.writestr("group_status.csv", group_status_bytes)
-
-        # Ensure the buffer is at the beginning
-        zip_buffer.seek(0)
-
-        # Send the ZIP file as the response
-        response = HttpResponse(zip_buffer, content_type='application/zip')
-        response['Content-Disposition'] = 'attachment; filename="data.zip"'
-        return response
-
-
 class DownloadReportAPIView(APIView):
     # permission_classes = [IsAuthenticated]
 
@@ -269,17 +215,6 @@ class DownloadReportAPIView(APIView):
             created_date = member.created_at.date() if member.created_at else ''
             location = member.group.location if member.group else ''
             hh_size = member.hh_size or 0
-
-            # Meals per day (average of children and adults if available)
-            annual = AnnualData.objects.filter(member=member).first()
-            avg_meals = ''
-            if annual:
-                meals = []
-                if hasattr(annual, 'meals_per_day_for_children'):
-                    meals.append(getattr(annual, 'meals_per_day_for_children', 0))
-                if hasattr(annual, 'meals_per_day_for_adults'):
-                    meals.append(getattr(annual, 'meals_per_day_for_adults', 0))
-                avg_meals = round(sum(meals) / len(meals), 2) if meals else ''
 
             # Child mortality and morbidity
             total_child_mortality = annual.mortality_children_under_5 if annual else ''
