@@ -952,6 +952,7 @@ class GroupFinancialSupportTotalAPIView(APIView):
         facilitator = request.query_params.get('facilitator')
 
         shg_filters = Q()
+        member_filters = Q()
 
         user = request.user
         user_type = getattr(user, "user_type", None)
@@ -985,8 +986,11 @@ class GroupFinancialSupportTotalAPIView(APIView):
                 shg_filters &= Q(id=shg)
         
         elif facilitator:
-            shg_filters &= Q(facilitator__id=facilitator)
-            member_filters &= Q(group__facilitator__id=facilitator)
+            facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+            facilitator_id = facilitator_entity.id if facilitator_entity else None
+            print("facilitator id", facilitator_id)
+            shg_filters &= Q(facilitator=facilitator_id)
+            member_filters &= Q(group__facilitator=facilitator_id)
             if shg:
                 shg_filters &= Q(id=shg)
                 member_filters &= Q(group__id=shg)
@@ -1080,6 +1084,9 @@ class FilteredSummaryReportView(APIView):
                 shg_filters &= Q(id=shg)
                 member_filters &= Q(group__id=shg)
         elif facilitator:
+            facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+            facilitator_id = facilitator_entity.id if facilitator_entity else None
+            print("facilitator id", facilitator_id)
             shg_filters &= Q(facilitator__id=facilitator)
             member_filters &= Q(group__facilitator__id=facilitator)
             if shg:
@@ -1138,6 +1145,7 @@ class FilteredMemberListAPIView(APIView):
         woreda = request.query_params.get('woreda')
         start_date = request.query_params.get('start_date')
         end_date = request.query_params.get('end_date')
+        facilitator = request.query_params.get('facilitator')
 
         shg_filters = Q()
         member_filters = Q()
@@ -1172,6 +1180,16 @@ class FilteredMemberListAPIView(APIView):
         if cluster:
             shg_filters &= Q(cluster__id=cluster)
             member_filters &= Q(group__cluster__id=cluster)
+            if shg:
+                shg_filters &= Q(id=shg)
+                member_filters &= Q(group__id=shg)
+
+        elif facilitator:
+            facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+            facilitator_id = facilitator_entity.id if facilitator_entity else None
+            print("facilitator id", facilitator_id)
+            shg_filters &= Q(facilitator=facilitator_id)
+            member_filters &= Q(group__facilitator=facilitator_id)
             if shg:
                 shg_filters &= Q(id=shg)
                 member_filters &= Q(group__id=shg)
@@ -1210,6 +1228,7 @@ class FilteredSHGListAPIView(APIView):
         woreda = request.query_params.get('woreda')
         start_date = request.query_params.get('start_date')
         end_date = request.query_params.get('end_date')
+        facilitator = request.query_params.get('facilitator')
 
         shg_filters = Q()
         # member_filters = Q()
@@ -1242,6 +1261,13 @@ class FilteredSHGListAPIView(APIView):
             if shg:
                 shg_filters &= Q(id=shg)
         # Region/zone/woreda filtering
+        elif facilitator:
+            facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+            facilitator_id = facilitator_entity.id if facilitator_entity else None
+            print("facilitator id", facilitator_id)
+            shg_filters &= Q(facilitator=facilitator_id)
+            if shg:
+                shg_filters &= Q(id=shg)
         elif region:
             shg_filters &= Q(region__iexact=region)
             if zone:

@@ -2,6 +2,8 @@ from django.db import models
 from cluster_management.models import Member, SelfHelpGroup
 from django.contrib.postgres.fields import ArrayField
 from WEEMA.models import BaseModel
+from django.core.exceptions import ValidationError
+
 class SixMonthData(BaseModel):
     # Choices for IGA Activities
     IGA_CHOICES = [
@@ -33,7 +35,8 @@ class SixMonthData(BaseModel):
     ]
 
     # Model Fields
-    member  = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="six_month_members")
+    ## remove the blank=True, null=True from the member field after migrating the database
+    member  = models.ForeignKey(Member, blank=True, null=True, on_delete=models.CASCADE, related_name="six_month_members")
     active_iga = models.BooleanField(default=False, verbose_name="Active IGA?")
     iga_activity_code = models.CharField(max_length=50, blank=True, null=True, verbose_name="IGA Activity Code", choices=IGA_CHOICES)
     iga_capital = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
@@ -49,6 +52,20 @@ class SixMonthData(BaseModel):
     days_diarrhea_others = models.IntegerField()
     days_other_illness_others = models.IntegerField()
     is_active = models.BooleanField(default=True)
+
+    def clean(self):
+        # IGA fields required if active_iga is True
+        if self.active_iga:
+            if not self.iga_activity_code:
+                raise ValidationError({'iga_activity_code': 'iga_activity_code is required when active_iga is true.'})
+            if not self.iga_capital:
+                raise ValidationError({'iga_capital': 'iga_capital is required when active_iga is true.'})
+
+        # purpose_of_loan required if any loan amount is provided
+        shg_amount = self.loan_amount_received_shg or 0
+        other_amount = self.loan_amount_from_other_sources or 0
+        if (shg_amount != 0 or other_amount != 0) and not self.purpose_of_loan:
+            raise ValidationError({'purpose_of_loan': 'purpose_of_loan cannot be null if loan amounts are provided.'})
 
 class AnnualData(BaseModel):
     # Choices for Marital Status

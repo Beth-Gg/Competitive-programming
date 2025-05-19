@@ -20,9 +20,9 @@ class AnnualDataViewSet(ModelViewSet):
     # pagination_class = CustomPageNumberPagination
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = ['member', 'marital_status', 'family_size', 'household_size', 'total_savings', 
-                        'loan_rounds_taken', 'estimated_value_of_household_assets', 'household_decision_making', 
-                        'community_decision_making', 'mortality_children_under_5', 'mortality_other_household_members', 
-                        'housing', 'have_latrine', 'electricity', 'drinking_water']
+                        'loan_rounds_taken', 'estimated_value_of_household_assets', 
+                        'mortality_children_under_5', 'mortality_other_household_members', 
+                        'housing', 'electricity']
     search_fields = ['member__first_name', 'member__last_name', 'gender', 'marital_status', 'education_level', 'housing']
     ordering_fields = ['member', 'marital_status', 'family_size','created_at', 'updated_at']
 

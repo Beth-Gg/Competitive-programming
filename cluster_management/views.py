@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.core.exceptions import ObjectDoesNotExist
-
+from rest_framework.response import Response
 
 
 # Cluster ViewSet
@@ -27,6 +27,7 @@ class ClusterViewSet(ModelViewSet):
     
     def get_queryset(self):
         queryset = Cluster.objects.all().order_by('-updated_at')
+
         # return queryset
         user = self.request.user
         if user.user_type == "super_admin" or user.user_type == "head_office_admin":
@@ -58,13 +59,19 @@ class SelfHelpGroupViewSet(ModelViewSet):
     queryset = SelfHelpGroup.objects.all().order_by('-updated_at')
     serializer_class = SelfHelpGroupSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ['status', 'location', 'cluster', 'facilitator', 'longitude', 'latitude', 'location', 'Zone', 'woreda', 'region']
+    filterset_fields = ['status', 'location', 'cluster', 'longitude', 'latitude', 'location', 'Zone', 'woreda', 'region']
     search_fields = ['group_name', 'location', 'facilitator']
     ordering_fields = ['group_name', 'total_members', 'created_at', 'updated_at']
     
-    
     def get_queryset(self):
         queryset = SelfHelpGroup.objects.all().order_by('-updated_at')
+        facilitator_user_id = self.request.query_params.get('facilitator')
+        print("facilitator_user_id", facilitator_user_id)
+        if facilitator_user_id:
+            facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator_user_id).first()
+            if facilitator_entity:
+                facilitator_id = facilitator_entity.id
+                queryset = queryset.filter(facilitator=facilitator_id)
 
         user = self.request.user
         if user.user_type == "super_admin" or user.user_type == "head_office_admin":
@@ -78,7 +85,6 @@ class SelfHelpGroupViewSet(ModelViewSet):
         print("entity", entity_id)
         user_type = entity.user.user_type
         print(user_type)
-        
 
         if entity.user.user_type == "facilitator":
             queryset = queryset.filter(facilitator=entity_id)
@@ -114,7 +120,6 @@ class MemberViewSet(ModelViewSet):
         'group',
         'hh_size',
         'group__cluster',
-        'group__facilitator',
         'group__cluster'
     ]
     search_fields = ['first_name', 'last_name', 'name', 'hh_size', 'religion']
@@ -122,6 +127,13 @@ class MemberViewSet(ModelViewSet):
     
     def get_queryset(self):
         queryset = Member.objects.all().order_by('-updated_at')
+        facilitator_user_id = self.request.query_params.get('facilitator')
+        if facilitator_user_id:
+            facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator_user_id).first()
+            if facilitator_entity:
+                facilitator_id = facilitator_entity.id
+                queryset = queryset.filter(group__facilitator=facilitator_id)
+
         user = self.request.user
         print(user.id)
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
@@ -141,13 +153,9 @@ class MemberViewSet(ModelViewSet):
         else:
             pass
     
-
         return queryset
 
     
-    
-
-
 class TransferGroupsAPIView(APIView):
     """
     Transfers all groups that are currently under a specified facilitator or cluster
@@ -271,7 +279,6 @@ class PaginatedMemberViewSet(ModelViewSet):
         'group',
         'hh_size',
         'group__cluster',
-        'group__facilitator',
         'group__cluster'
     ]
     search_fields = ['first_name', 'last_name', 'name', 'religion']
@@ -281,6 +288,12 @@ class PaginatedMemberViewSet(ModelViewSet):
     def get_queryset(self):
         queryset = Member.objects.all().order_by('-updated_at')
         profile_id = self.request.query_params.get('profile_id', None)
+
+        facilitator_user_id = self.request.query_params.get('facilitator')
+        if facilitator_user_id:
+            facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator_user_id).first()
+            if facilitator_entity:
+                queryset = queryset.filter(group__facilitator=facilitator_entity.id)
 
         if profile_id:
 
@@ -295,6 +308,5 @@ class PaginatedMemberViewSet(ModelViewSet):
                 else:
                     pass
             
-
         return queryset
-
+    

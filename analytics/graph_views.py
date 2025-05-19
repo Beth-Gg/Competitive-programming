@@ -141,6 +141,9 @@ class GroupLevelFinancialMetricsAPIView(APIView):
         start_date = parse_datetime(start_date_str) if start_date_str else None
         end_date = parse_datetime(end_date_str) if end_date_str else None
         group_age = request.query_params.get('group_age', None)
+        region = request.query_params.get('region', None)
+        zone = request.query_params.get('zone', None)
+        woreda = request.query_params.get('woreda', None)
 
         # Get the cluster parameter (if provided) and convert to a Cluster instance
         cluster_id = request.query_params.get('cluster', None)
@@ -153,10 +156,14 @@ class GroupLevelFinancialMetricsAPIView(APIView):
         
         # Call the aggregation function with the provided filters
         analytics_result = get_group_level_financial_metrics(
-            start_date=start_date_str,   
-            end_date=end_date_str,
+            start_date=start_date,   
+            end_date=end_date,
             cluster=cluster_obj ,
-            group_age = group_age         
+            group_age = group_age,
+            user=request.user,
+            region=region,
+            zone=zone,
+            woreda=woreda       
         )
         
         return Response(analytics_result, status=status.HTTP_200_OK)
@@ -215,6 +222,18 @@ class DownloadReportAPIView(APIView):
             created_date = member.created_at.date() if member.created_at else ''
             location = member.group.location if member.group else ''
             hh_size = member.hh_size or 0
+
+                        # Meals per day (average of children and adults if available)
+            annual = AnnualData.objects.filter(member=member).first()
+            avg_meals = ''
+            if annual:
+                meals = []
+                if hasattr(annual, 'meals_per_day_for_children'):
+                    meals.append(getattr(annual, 'meals_per_day_for_children', 0))
+                if hasattr(annual, 'meals_per_day_for_adults'):
+                    meals.append(getattr(annual, 'meals_per_day_for_adults', 0))
+                avg_meals = round(sum(meals) / len(meals), 2) if meals else ''
+
 
             # Child mortality and morbidity
             total_child_mortality = annual.mortality_children_under_5 if annual else ''

@@ -38,7 +38,7 @@ SECRET_KEY = "django-insecure-0kmrh98gyu(h&@3v_&tj%g1$ra-r@t9*(b^02myc@$x)laha))
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
 
-
+   
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '*']
 CORS_ALLOW_HEADERS = ['*']
 DEBUG = env("DEBUG")
