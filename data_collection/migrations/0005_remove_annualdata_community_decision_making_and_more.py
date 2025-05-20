@@ -85,12 +85,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name='annualdata',
-            name='member',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='annual_data_members', to='cluster_management.member'),
-            preserve_default=False,
-        ),
-        migrations.AddField(
-            model_name='annualdata',
             name='total_savings',
             field=models.DecimalField(decimal_places=2, default=0, max_digits=10),
             preserve_default=False,

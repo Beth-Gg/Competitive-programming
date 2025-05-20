@@ -64,7 +64,6 @@ INSTALLED_APPS = [
     "analytics",
     "data_collection",
     "meeting_tracker",
-    "django_crontab"
 ]
 
 MIDDLEWARE = [
@@ -124,7 +123,6 @@ DATABASES = {
         'PASSWORD': env('DB_PASSWORD'),
         'HOST':env('DB_HOST'),
         'PORT': env('DB_PORT'),
-        'PORT': env('DB_PASSWORD'),
     #     'HOST': 'localhost',
     #     'PORT': 5432,       
     }

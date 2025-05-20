@@ -36,10 +36,6 @@ class Migration(migrations.Migration):
         ),
         migrations.RemoveField(
             model_name='annualdata',
-            name='member',
-        ),
-        migrations.RemoveField(
-            model_name='annualdata',
             name='total_savings',
         ),
         migrations.AlterField(
