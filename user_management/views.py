@@ -45,7 +45,7 @@ class CustomUserViewSet(ModelViewSet):
             if user_type == 'report_super_admin' and user_type_param == 'facilitator':
                 queryset = queryset.filter(
                     user_type='facilitator',
-                    weemaentities__office_admin=entity.id
+                    weemaentities__report_super_admin=entity.id
                 )
         return queryset
     

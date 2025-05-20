@@ -1,0 +1,32 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: weema_db
+      POSTGRES_USER: weema_user
+      POSTGRES_PASSWORD: weema_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  web:
+    build: .
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    environment:
+      - DEBUG=
+      - DJANGO_DB_HOST=db
+      - DJANGO_DB_NAME=weema_db
+      - DJANGO_DB_USER=weema_user
+      - DJANGO_DB_PASSWORD=weema_pass
+
+volumes:
+  postgres_data:

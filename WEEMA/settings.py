@@ -42,7 +42,6 @@ CORS_ALLOW_CREDENTIALS = True
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '*']
 CORS_ALLOW_HEADERS = ['*']
 DEBUG = env("DEBUG")
-DEBUG=True
 
 
 # Application definition
@@ -123,13 +122,24 @@ DATABASES = {
         'NAME': env('DB_NAME'),
         'USER':env('DB_USERNAME'),
         'PASSWORD': env('DB_PASSWORD'),
-        # 'HOST':env('DB_HOST'),
-        # 'PORT': env('DB_PORT'),
-        # 'PORT': env('DB_PASSWORD'),
-        'HOST': 'localhost',
-        'PORT': 5432,       
+        'HOST':env('DB_HOST'),
+        'PORT': env('DB_PORT'),
+        'PORT': env('DB_PASSWORD'),
+    #     'HOST': 'localhost',
+    #     'PORT': 5432,       
     }
 }
+
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': env('DJANGO_DB_NAME', default='weema_db'),
+#         'USER': env('DJANGO_DB_USER', default='weema_user'),
+#         'PASSWORD': env('DJANGO_DB_PASSWORD', default='weema_pass'),
+#         'HOST': env('DJANGO_DB_HOST', default='db'),  # <--- must match the service name in docker-compose
+#         'PORT': 5432,
+#     }
+# }
 
 cloudinary.config(
     cloud_name = env('CLOUDINARY_CLOUD_NAME'),
