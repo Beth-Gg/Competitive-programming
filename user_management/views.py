@@ -25,6 +25,29 @@ class CustomUserViewSet(ModelViewSet):
     filterset_fields = ['user_type', 'is_active', 'is_superuser']
     search_fields = ['username', 'first_name', 'last_name', 'email']
     ordering_fields = ['username', 'created_at', 'updated_at']
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        request = self.request
+        user = request.user
+
+        user_type_param = request.query_params.get('user_type')
+
+        user = self.request.user
+        print(user.id)
+
+        entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        if entity:
+            entity_id = entity.id
+            user_type = entity.user.user_type
+            print("ola facil user type ", user_type)
+
+            if user_type == 'report_super_admin' and user_type_param == 'facilitator':
+                queryset = queryset.filter(
+                    user_type='facilitator',
+                    weemaentities__office_admin=entity.id
+                )
+        return queryset
     
     def get_permissions(self):
         permissions = []

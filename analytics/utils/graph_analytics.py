@@ -9,7 +9,7 @@ from datetime import timedelta
 from user_management.models import WEEMAEntities
 from rest_framework.response import Response
 
-def get_location_level_graph_data(user, start_date=None, end_date=None, cluster=None, region=None, zone=None, woreda=None):
+def get_location_level_graph_data(user, start_date=None, end_date=None, cluster=None, region=None, zone=None, woreda=None, facilitator=None):
     date_filters = {}
     if start_date and end_date:
         date_filters['created_at__range'] = [start_date, end_date]
@@ -45,6 +45,14 @@ def get_location_level_graph_data(user, start_date=None, end_date=None, cluster=
     if zone:
         group_field = 'woreda'
         groups_qs = groups_qs.filter(Zone=zone)
+    if facilitator:
+            facilitator_user_id = facilitator
+            if facilitator_user_id:
+                facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator_user_id).first()
+                if facilitator_entity:
+                    facilitator_id = facilitator_entity.id
+                    groups_qs = groups_qs.filter(group__facilitator=facilitator_id)
+      
 
     locations = (
         groups_qs

@@ -48,7 +48,14 @@ class WEEMAEntities(BaseModel):
     verification_note = models.TextField(blank=True, null=True)
     verified = models.BooleanField(default=False)
     verification_date = models.DateTimeField(blank=True, null=True)
-    
+    report_super_admin = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="office_level_facilitators"
+    )
+     
     def delete(self, *args, **kwargs):
         if self.user:
             self.user.delete()

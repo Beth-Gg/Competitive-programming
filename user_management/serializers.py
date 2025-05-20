@@ -72,6 +72,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
 
 class WEEMAEntitiesSerializer(serializers.ModelSerializer):
     user = CustomUserSerializer()
+    report_super_admin = serializers.CharField(required=False, allow_null=True)
 
     class Meta:
         model = WEEMAEntities
@@ -88,15 +89,30 @@ class WEEMAEntitiesSerializer(serializers.ModelSerializer):
             'verification_note',
             'verified',
             'verification_date',
+            'report_super_admin'
         ]
 
     def create(self, validated_data):
-        user_data = validated_data.pop('user')  
+        user_data = validated_data.pop('user')
+        report_super_admin = validated_data.pop('report_super_admin', None)
+
+            # Convert CustomUser id to WEEMAEntities instance if needed
+        if report_super_admin and isinstance(report_super_admin, str):
+            custom_user = CustomUser.objects.filter(id=report_super_admin).first()
+            if custom_user:
+                report_super_admin = WEEMAEntities.objects.filter(user=custom_user).first()
+        else:
+            report_super_admin = None
+  
         try:
             with transaction.atomic():
                 user_data['is_active'] = True
                 user = CustomUserSerializer.create(CustomUserSerializer(), validated_data=user_data)
                 weema_entity = WEEMAEntities.objects.create(user=user, **validated_data)
+                if report_super_admin:
+                    print("office_admin for facil", report_super_admin)
+                    weema_entity.report_super_admin = report_super_admin
+                    weema_entity.save()
         except Exception as e:
             raise serializers.ValidationError({"error": str(e)})
         return weema_entity
