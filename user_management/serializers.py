@@ -72,7 +72,9 @@ class CustomUserSerializer(serializers.ModelSerializer):
 
 class WEEMAEntitiesSerializer(serializers.ModelSerializer):
     user = CustomUserSerializer()
-    report_super_admin = serializers.CharField(required=False, allow_null=True)
+    # report_super_admin = serializers.CharField(required=False, allow_null=True)
+    report_super_admin = serializers.SerializerMethodField()  # <-- Change this line
+
 
     class Meta:
         model = WEEMAEntities
@@ -91,6 +93,13 @@ class WEEMAEntitiesSerializer(serializers.ModelSerializer):
             'verification_date',
             'report_super_admin'
         ]
+    def get_report_super_admin(self, obj):
+        if obj.report_super_admin and obj.report_super_admin.user:
+            first = obj.report_super_admin.user.first_name or ""
+            last = obj.report_super_admin.user.last_name or ""
+            name = f"{first} {last}".strip()
+            return name if name else obj.report_super_admin.user.username
+        return None
 
     def create(self, validated_data):
         user_data = validated_data.pop('user')
@@ -116,6 +125,33 @@ class WEEMAEntitiesSerializer(serializers.ModelSerializer):
         except Exception as e:
             raise serializers.ValidationError({"error": str(e)})
         return weema_entity
+    
+    def update(self, instance, validated_data):
+        user_data = validated_data.pop('user', None)
+        report_super_admin = validated_data.pop('report_super_admin', None)
+
+        # Convert CustomUser id to WEEMAEntities instance if needed
+        if report_super_admin and isinstance(report_super_admin, str):
+            custom_user = CustomUser.objects.filter(id=report_super_admin).first()
+            if custom_user:
+                report_super_admin = WEEMAEntities.objects.filter(user=custom_user).first()
+            else:
+                report_super_admin = None
+
+        # Update user if needed
+        if user_data:
+            CustomUserSerializer().update(instance.user, user_data)
+
+        # Update other fields
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+
+        # Set report_super_admin if provided
+        if report_super_admin is not None:
+            instance.report_super_admin = report_super_admin
+
+        instance.save()
+        return instance
 
 class ChangePasswordSerializer(serializers.Serializer):
     old_password = serializers.CharField(required=True)
