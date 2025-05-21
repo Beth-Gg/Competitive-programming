@@ -202,6 +202,10 @@ class MemberViewSet(ModelViewSet):
                     filters &= Q(group__facilitator=facilitator_id)
         if start_date and end_date:
             filters &= Q(created_at__range=[start_date_str, end_date_str])
+        elif start_date:
+            filters &= Q(created_at__gte=start_date)
+        elif end_date:
+            filters &= Q(created_at__lte=end_date)
 
         queryset = queryset.filter(filters)
         user = self.request.user

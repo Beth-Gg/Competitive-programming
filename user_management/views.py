@@ -42,6 +42,9 @@ class CustomUserViewSet(ModelViewSet):
             user_type = entity.user.user_type
             print("ola facil user type ", user_type)
 
+            if user_type != 'report_super_admin':
+                return queryset
+
             if user_type == 'report_super_admin' and user_type_param == 'facilitator':
                 queryset = queryset.filter(
                     user_type='facilitator',
