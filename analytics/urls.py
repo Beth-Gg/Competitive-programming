@@ -15,9 +15,10 @@ from .views import (
     GroupFinancialSupportTotalAPIView,
     FilteredSummaryReportView,
     FilteredMemberListAPIView,
-    FilteredSHGListAPIView
+    FilteredSHGListAPIView,
+    DownloadFullDatabaseAPIView,
 )
-from .graph_views import LocationAnalyticsGraphsPDFView, GroupLevelFinancialMetricsAPIView, DownloadReportAPIView, DownloadFullDatabaseAPIView
+from .graph_views import LocationAnalyticsGraphsPDFView, GroupLevelFinancialMetricsAPIView, DownloadReportAPIView
 
 urlpatterns = [
     path('reports/system/', SystemLevelReportView.as_view(), name='system-level-report'),

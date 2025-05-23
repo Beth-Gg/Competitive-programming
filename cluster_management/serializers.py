@@ -1,5 +1,7 @@
 from rest_framework import serializers
 from .models import Cluster, SelfHelpGroup, Member
+from user_management.models import WEEMAEntities, CustomUser
+
 
 class ClusterSerializer(serializers.ModelSerializer):
     class Meta:
@@ -7,9 +9,10 @@ class ClusterSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 class SelfHelpGroupSerializer(serializers.ModelSerializer):
+
     class Meta:
         model = SelfHelpGroup
-        fields = '__all__'
+        fields = '__all__'   
 
 class MemberSerializer(serializers.ModelSerializer):
     class Meta:

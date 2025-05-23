@@ -39,6 +39,7 @@ class LocationAnalyticsGraphsPDFView(APIView):
         zone = request.query_params.get("zone", None)
         woreda = request.query_params.get("woreda", None)
         json = request.query_params.get("json", None)
+        facilitator = request.query_params.get("facilitator", None)
 
         start_date = parse_datetime(start_date_str) if start_date_str else None
         end_date = parse_datetime(end_date_str) if end_date_str else None
@@ -51,7 +52,8 @@ class LocationAnalyticsGraphsPDFView(APIView):
             cluster=cluster,
             region=region,
             zone=zone,
-            woreda=woreda
+            woreda=woreda,
+            facilitator=facilitator,
         )
         if "error" in analytics:
             return Response(analytics, status=status.HTTP_400_BAD_REQUEST)
@@ -144,6 +146,8 @@ class GroupLevelFinancialMetricsAPIView(APIView):
         region = request.query_params.get('region', None)
         zone = request.query_params.get('zone', None)
         woreda = request.query_params.get('woreda', None)
+        facilitator = request.query_params.get('facilitator', None)
+        group = request.query_params.get('group', None)
 
         # Get the cluster parameter (if provided) and convert to a Cluster instance
         cluster_id = request.query_params.get('cluster', None)
@@ -163,11 +167,226 @@ class GroupLevelFinancialMetricsAPIView(APIView):
             user=request.user,
             region=region,
             zone=zone,
-            woreda=woreda       
+            woreda=woreda,
+            facilitator=facilitator,   
+            group=group    
         )
         
         return Response(analytics_result, status=status.HTTP_200_OK)
 
+
+# class DownloadReportAPIView(APIView):
+#     # permission_classes = [IsAuthenticated]
+
+#     def get(self, request):
+#         user = request.user
+#         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+#         entity_id = entity.id if entity else None
+#         user_type = getattr(user, "user_type", None)
+
+#         cluster = request.query_params.get('cluster')
+#         shg = request.query_params.get('self_help_group')
+#         region = request.query_params.get('region')
+#         zone = request.query_params.get('zone')
+#         woreda = request.query_params.get('woreda')
+#         start_date = request.query_params.get('start_date')
+#         end_date = request.query_params.get('end_date')
+#         facilitator = request.query_params.get('facilitator')
+
+#         # Build filters for SHG and Member
+#         shg_filters = Q()
+#         member_filters = Q()
+
+#         # SHG filtering logic
+#         if cluster:
+#             shg_filters &= Q(cluster__id=cluster)
+#             if shg:
+#                 shg_filters &= Q(id=shg)
+#         elif facilitator:
+#             facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+#             facilitator_id = facilitator_entity.id if facilitator_entity else None
+#             shg_filters &= Q(facilitator=facilitator_id)
+#             if shg:
+#                 shg_filters &= Q(id=shg)
+#         elif region:
+#             shg_filters &= Q(region__iexact=region)
+#             if zone:
+#                 shg_filters &= Q(Zone__iexact=zone)
+#             if woreda:
+#                 shg_filters &= Q(woreda__iexact=woreda)
+#         if start_date and end_date:
+#             shg_filters &= Q(created_at__range=[start_date, end_date])
+
+#         # Get filtered SHGs
+#         shgs = SelfHelpGroup.objects.filter(shg_filters)
+
+#         # Member filtering logic (based on filtered SHGs)
+#         member_filters &= Q(group__in=shgs)
+#         if start_date and end_date:
+#             member_filters &= Q(created_at__range=[start_date, end_date])
+#         members = Member.objects.filter(member_filters)
+
+#         # AnnualData, SixMonthData, AnnualChildrenStatus, AnnualSelfHelpGroupData filter by members or SHGs
+#         annual_data = AnnualData.objects.filter(member__in=members)
+#         six_month_data = SixMonthData.objects.filter(member__in=members)
+#         children_status = AnnualChildrenStatus.objects.filter(member__in=members)
+#         group_status = AnnualSelfHelpGroupData.objects.filter(group__in=shgs)
+
+#         # --- Filtering logic for each model ---
+#         def get_member_queryset():
+#             queryset = Member.objects.select_related('group').all()
+#             if user_type in ["super_admin", "head_office_admin"]:
+#                 return queryset
+#             if not entity_id:
+#                 return Member.objects.none()
+#             if user_type == "facilitator":
+#                 return queryset.filter(group__facilitator=entity_id)
+#             elif user_type == "cluster_manager":
+#                 return queryset.filter(group__cluster__cluster_manager=entity_id)
+#             elif user_type == "report_super_admin":
+#                 return queryset.filter(group__cluster__office_level_admin=entity_id)
+#             return Member.objects.none()
+
+#         def get_shg_queryset():
+#             queryset = SelfHelpGroup.objects.all()
+#             if user_type in ["super_admin", "head_office_admin"]:
+#                 return queryset
+#             if not entity_id:
+#                 return SelfHelpGroup.objects.none()
+#             if user_type == "facilitator":
+#                 return queryset.filter(facilitator=entity_id)
+#             elif user_type == "cluster_manager":
+#                 return queryset.filter(cluster__cluster_manager=entity_id)
+#             elif user_type == "report_super_admin":
+#                 return queryset.filter(cluster__office_level_admin=entity_id)
+#             return SelfHelpGroup.objects.none()
+
+#         # Create the HttpResponse object with CSV header.
+#         response = HttpResponse(content_type='text/csv')
+#         response['Content-Disposition'] = 'attachment; filename="report.csv"'
+#         writer = csv.writer(response)
+
+#         # --- 1. Household Data Table ---
+#         writer.writerow(['Household Data'])
+#         writer.writerow([
+#             'Created Date', 'Location', 'Total Household Size', 'Average Meals Per Day',
+#             'Total Child Mortality', 'Total Child Morbidity', '% School Age Children In School'
+#         ])
+#         for member in get_member_queryset():
+#             created_date = member.created_at.date() if member.created_at else ''
+#             location = member.group.location if member.group else ''
+#             hh_size = member.hh_size or 0
+
+#                         # Meals per day (average of children and adults if available)
+#             annual = AnnualData.objects.filter(member=member).first()
+#             avg_meals = ''
+#             if annual:
+#                 meals = []
+#                 if hasattr(annual, 'meals_per_day_for_children'):
+#                     meals.append(getattr(annual, 'meals_per_day_for_children', 0))
+#                 if hasattr(annual, 'meals_per_day_for_adults'):
+#                     meals.append(getattr(annual, 'meals_per_day_for_adults', 0))
+#                 avg_meals = round(sum(meals) / len(meals), 2) if meals else ''
+
+
+#             # Child mortality and morbidity
+#             total_child_mortality = annual.mortality_children_under_5 if annual else ''
+#             total_child_morbidity = getattr(annual, 'days_other_illness_children', '')
+
+#             # % of school age children in school
+#             children_status = AnnualChildrenStatus.objects.filter(member=member).first()
+#             percent_in_school = ''
+#             if children_status:
+#                 total = 0
+#                 in_school = 0
+#                 for i in range(1, 6):
+#                     status = getattr(children_status, f'child_{i}_school_status', None)
+#                     if status:
+#                         total += 1
+#                         if status == 'enrolled':
+#                             in_school += 1
+#                 percent_in_school = round((in_school / total) * 100, 2) if total else ''
+
+#             writer.writerow([
+#                 created_date, location, hh_size, avg_meals,
+#                 total_child_mortality, total_child_morbidity, percent_in_school
+#             ])
+#         writer.writerow([])  # Blank line between tables
+
+#         # --- 2. Member Data Table ---
+#         writer.writerow(['Member Data'])
+#         writer.writerow([
+#             'Created Date', 'Location', 'No of SHG Members', 'Max Loan Round Taken',
+#             'Range of Individual IGA Capital', 'Amount of Loan from Other Sources',
+#             'Loan Taken Per Category (Purpose)', "Range of Member's Regular Saving"
+#         ])
+#         for member in get_member_queryset():
+#             created_date = member.created_at.date() if member.created_at else ''
+#             location = member.group.location if member.group else ''
+#             # No of SHG members in the same group
+#             no_shg_members = member.group.members.count() if member.group else 0
+
+#             # Max loan round taken
+#             max_loan_round = AnnualData.objects.filter(member=member).aggregate(max_round=Max('loan_rounds_taken'))['max_round'] or 0
+
+#             # Range of individual IGA capital (min, max from SixMonthData)
+#             iga_capitals = SixMonthData.objects.filter(member=member).aggregate(
+#                 min_cap=Min('iga_capital'), max_cap=Max('iga_capital')
+#             )
+#             iga_range = f"{iga_capitals['min_cap'] or 0} - {iga_capitals['max_cap'] or 0}"
+
+#             # Amount of loan from other sources (sum)
+#             loan_other_sources = SixMonthData.objects.filter(member=member).aggregate(
+#                 total=Sum('loan_amount_from_other_sources')
+#             )['total'] or 0
+
+#             # Loan taken per category (purpose)
+#             purposes = SixMonthData.objects.filter(member=member).values('purpose_of_loan').annotate(
+#                 total=Sum('loan_amount_received_shg')
+#             )
+#             loan_per_category = "; ".join([f"{p['purpose_of_loan']}: {p['total']}" for p in purposes if p['total']])
+
+#             # Range of member's regular saving (min, max from AnnualData)
+#             savings = AnnualData.objects.filter(member=member).aggregate(
+#                 min_saving=Min('total_savings'), max_saving=Max('total_savings')
+#             )
+#             saving_range = f"{savings['min_saving'] or 0} - {savings['max_saving'] or 0}"
+
+#             writer.writerow([
+#                 created_date, location, no_shg_members, max_loan_round,
+#                 iga_range, loan_other_sources, loan_per_category, saving_range
+#             ])
+#         writer.writerow([])  # Blank line between tables
+
+#         # --- 3. SHG Data Table ---
+#         writer.writerow(['SHG Data'])
+#         writer.writerow([
+#             'Location', 'No of SHG', 'No of Members', 'Total HH Size',
+#             'Total Saving', 'Total Capital', 'Total Loan Circulated',
+#             'Average Group IGA Capital', 'Total Expenditure on Social Saving'
+#         ])
+#         for location in get_shg_queryset().exclude(location__isnull=True).exclude(location="").values_list('location', flat=True).distinct():
+#             shgs = get_shg_queryset().filter(location=location)
+#             no_shg = shgs.count()
+#             members = Member.objects.filter(group__in=shgs)
+#             no_members = members.count()
+#             total_hh_size = members.aggregate(total=Sum('hh_size'))['total'] or 0
+#             total_saving = AnnualData.objects.filter(member__in=members).aggregate(total=Sum('total_savings'))['total'] or 0
+#             total_capital = SixMonthData.objects.filter(member__in=members).aggregate(total=Sum('iga_capital'))['total'] or 0
+#             total_loan_circulated = SixMonthData.objects.filter(member__in=members).aggregate(total=Sum('loan_amount_received_shg'))['total'] or 0
+#             avg_group_iga_capital = SixMonthData.objects.filter(member__in=members).aggregate(avg=Avg('iga_capital'))['avg'] or 0
+#             total_expenditure_social = AnnualSelfHelpGroupData.objects.filter(group__in=shgs).aggregate(
+#                 total=Sum('expenditure_social_savings')
+#             )['total'] or 0
+
+#             writer.writerow([
+#                 location, no_shg, no_members, total_hh_size, total_saving,
+#                 total_capital, total_loan_circulated, avg_group_iga_capital, total_expenditure_social
+#             ])
+
+#         return response
+
+# ...existing code... 
 
 class DownloadReportAPIView(APIView):
     # permission_classes = [IsAuthenticated]
@@ -178,9 +397,57 @@ class DownloadReportAPIView(APIView):
         entity_id = entity.id if entity else None
         user_type = getattr(user, "user_type", None)
 
+        cluster = request.query_params.get('cluster')
+        shg = request.query_params.get('self_help_group')
+        region = request.query_params.get('region')
+        zone = request.query_params.get('zone')
+        woreda = request.query_params.get('woreda')
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+        facilitator = request.query_params.get('facilitator')
+
+        # Build filters for SHG and Member
+        shg_filters = Q()
+        member_filters = Q()
+
+        # SHG filtering logic
+        if cluster:
+            shg_filters &= Q(cluster__id=cluster)
+            if shg:
+                shg_filters &= Q(id=shg)
+        elif facilitator:
+            # facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+            # facilitator_id = facilitator_entity.id if facilitator_entity else None
+            shg_filters &= Q(facilitator=facilitator)
+            if shg:
+                shg_filters &= Q(id=shg)
+        elif region:
+            shg_filters &= Q(region__iexact=region)
+            if zone:
+                shg_filters &= Q(Zone__iexact=zone)
+            if woreda:
+                shg_filters &= Q(woreda__iexact=woreda)
+        if start_date and end_date:
+            shg_filters &= Q(created_at__range=[start_date, end_date])
+
+        # Get filtered SHGs
+        shgs = SelfHelpGroup.objects.filter(shg_filters)
+
+        # Member filtering logic (based on filtered SHGs)
+        member_filters &= Q(group__in=shgs)
+        if start_date and end_date:
+            member_filters &= Q(created_at__range=[start_date, end_date])
+        members = Member.objects.filter(member_filters)
+
+        # AnnualData, SixMonthData, AnnualChildrenStatus, AnnualSelfHelpGroupData filter by members or SHGs
+        annual_data = AnnualData.objects.filter(member__in=members)
+        six_month_data = SixMonthData.objects.filter(member__in=members)
+        children_status = AnnualChildrenStatus.objects.filter(member__in=members)
+        group_status = AnnualSelfHelpGroupData.objects.filter(group__in=shgs)
+
         # --- Filtering logic for each model ---
         def get_member_queryset():
-            queryset = Member.objects.select_related('group').all()
+            queryset = members.select_related('group')
             if user_type in ["super_admin", "head_office_admin"]:
                 return queryset
             if not entity_id:
@@ -194,7 +461,7 @@ class DownloadReportAPIView(APIView):
             return Member.objects.none()
 
         def get_shg_queryset():
-            queryset = SelfHelpGroup.objects.all()
+            queryset = shgs
             if user_type in ["super_admin", "head_office_admin"]:
                 return queryset
             if not entity_id:
@@ -223,7 +490,7 @@ class DownloadReportAPIView(APIView):
             location = member.group.location if member.group else ''
             hh_size = member.hh_size or 0
 
-                        # Meals per day (average of children and adults if available)
+            # Meals per day (average of children and adults if available)
             annual = AnnualData.objects.filter(member=member).first()
             avg_meals = ''
             if annual:
@@ -233,7 +500,6 @@ class DownloadReportAPIView(APIView):
                 if hasattr(annual, 'meals_per_day_for_adults'):
                     meals.append(getattr(annual, 'meals_per_day_for_adults', 0))
                 avg_meals = round(sum(meals) / len(meals), 2) if meals else ''
-
 
             # Child mortality and morbidity
             total_child_mortality = annual.mortality_children_under_5 if annual else ''
@@ -331,56 +597,5 @@ class DownloadReportAPIView(APIView):
             ])
 
         return response
-    
 
-class DownloadFullDatabaseAPIView(APIView):
-    """
-    Endpoint to download all major tables as CSVs in a single ZIP file.
-    """
-    def get(self, request):
-        # Create a BytesIO stream to hold the ZIP file
-        zip_buffer = BytesIO()
-
-        with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
-            # Helper to write a queryset to CSV and add to ZIP
-            def add_model_to_zip(model, filename, fields):
-                csv_file = StringIO()
-                writer = csv.writer(csv_file)
-                writer.writerow(fields)
-                for obj in model.objects.all():
-                    row = [getattr(obj, field, '') for field in fields]
-                    writer.writerow(row)
-                zip_file.writestr(filename, csv_file.getvalue().encode('utf-8'))
-
-            # Cluster
-            cluster_fields = [f.name for f in Cluster._meta.fields]
-            add_model_to_zip(Cluster, 'clusters.csv', cluster_fields)
-
-            # SelfHelpGroup
-            shg_fields = [f.name for f in SelfHelpGroup._meta.fields]
-            add_model_to_zip(SelfHelpGroup, 'self_help_groups.csv', shg_fields)
-
-            # Member
-            member_fields = [f.name for f in Member._meta.fields]
-            add_model_to_zip(Member, 'members.csv', member_fields)
-
-            # AnnualData
-            annual_fields = [f.name for f in AnnualData._meta.fields]
-            add_model_to_zip(AnnualData, 'annual_data.csv', annual_fields)
-
-            # SixMonthData
-            six_month_fields = [f.name for f in SixMonthData._meta.fields]
-            add_model_to_zip(SixMonthData, 'six_month_data.csv', six_month_fields)
-
-            # AnnualChildrenStatus
-            children_status_fields = [f.name for f in AnnualChildrenStatus._meta.fields]
-            add_model_to_zip(AnnualChildrenStatus, 'children_status.csv', children_status_fields)
-
-            # AnnualSelfHelpGroupData
-            group_status_fields = [f.name for f in AnnualSelfHelpGroupData._meta.fields]
-            add_model_to_zip(AnnualSelfHelpGroupData, 'group_status.csv', group_status_fields)
-
-        zip_buffer.seek(0)
-        response = HttpResponse(zip_buffer, content_type='application/zip')
-        response['Content-Disposition'] = 'attachment; filename="full_database_export.zip"'
-        return response
+# ...existing code...

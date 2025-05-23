@@ -943,7 +943,7 @@ class WoredaLevelReportView(APIView):
 class GroupFinancialSupportTotalAPIView(APIView):
     def get(self, request, *args, **kwargs):  
         cluster = request.query_params.get('cluster')
-        shg = request.query_params.get('self_help_group')
+        shg = request.query_params.get('group_ids')
         region = request.query_params.get('region')
         zone = request.query_params.get('zone')
         woreda = request.query_params.get('woreda')
@@ -986,11 +986,11 @@ class GroupFinancialSupportTotalAPIView(APIView):
                 shg_filters &= Q(id=shg)
         
         elif facilitator:
-            facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
-            facilitator_id = facilitator_entity.id if facilitator_entity else None
-            print("facilitator id", facilitator_id)
-            shg_filters &= Q(facilitator=facilitator_id)
-            member_filters &= Q(group__facilitator=facilitator_id)
+            # facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+            # facilitator_id = facilitator_entity.id if facilitator_entity else None
+            # print("facilitator id", facilitator_id)
+            shg_filters &= Q(facilitator=facilitator)
+            member_filters &= Q(group__facilitator=facilitator)
             if shg:
                 shg_filters &= Q(id=shg)
                 member_filters &= Q(group__id=shg)
@@ -1036,7 +1036,7 @@ class FilteredSummaryReportView(APIView):
 
     def get(self, request):
         cluster = request.query_params.get('cluster')
-        shg = request.query_params.get('self_help_group')
+        shg = request.query_params.get('group')
         region = request.query_params.get('region')
         zone = request.query_params.get('zone')
         woreda = request.query_params.get('woreda')
@@ -1084,9 +1084,9 @@ class FilteredSummaryReportView(APIView):
                 shg_filters &= Q(id=shg)
                 member_filters &= Q(group__id=shg)
         elif facilitator:
-            facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
-            facilitator_id = facilitator_entity.id if facilitator_entity else None
-            print("facilitator id", facilitator_id)
+            # facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+            # facilitator_id = facilitator_entity.id if facilitator_entity else None
+            # print("facilitator id", facilitator_id)
             shg_filters &= Q(facilitator__id=facilitator)
             member_filters &= Q(group__facilitator__id=facilitator)
             if shg:
@@ -1185,11 +1185,11 @@ class FilteredMemberListAPIView(APIView):
                 member_filters &= Q(group__id=shg)
 
         elif facilitator:
-            facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
-            facilitator_id = facilitator_entity.id if facilitator_entity else None
-            print("facilitator id", facilitator_id)
-            shg_filters &= Q(facilitator=facilitator_id)
-            member_filters &= Q(group__facilitator=facilitator_id)
+            # facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+            # facilitator_id = facilitator_entity.id if facilitator_entity else None
+            # print("facilitator id", facilitator_id)
+            shg_filters &= Q(facilitator=facilitator)
+            member_filters &= Q(group__facilitator=facilitator)
             if shg:
                 shg_filters &= Q(id=shg)
                 member_filters &= Q(group__id=shg)
@@ -1222,7 +1222,7 @@ class FilteredSHGListAPIView(APIView):
 
     def get(self, request):
         cluster = request.query_params.get('cluster')
-        shg = request.query_params.get('self_help_group')
+        shg = request.query_params.get('group_ids')
         region = request.query_params.get('region')
         zone = request.query_params.get('zone')
         woreda = request.query_params.get('woreda')
@@ -1262,10 +1262,10 @@ class FilteredSHGListAPIView(APIView):
                 shg_filters &= Q(id=shg)
         # Region/zone/woreda filtering
         elif facilitator:
-            facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
-            facilitator_id = facilitator_entity.id if facilitator_entity else None
-            print("facilitator id", facilitator_id)
-            shg_filters &= Q(facilitator=facilitator_id)
+            # facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+            # facilitator_id = facilitator_entity.id if facilitator_entity else None
+            # print("facilitator id", facilitator_id)
+            shg_filters &= Q(facilitator=facilitator)
             if shg:
                 shg_filters &= Q(id=shg)
         elif region:
@@ -1285,55 +1285,112 @@ class FilteredSHGListAPIView(APIView):
         serializer = SelfHelpGroupSerializer(shgs, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
-
 class DownloadFullDatabaseAPIView(APIView):
     """
-    Endpoint to download all major tables as CSVs in a single ZIP file.
+    Endpoint to download all major tables as CSVs in a single ZIP file,
+    applying filters from query params to all tables.
     """
     def get(self, request):
+        # Collect filter params
+        cluster = request.query_params.get('cluster')
+        shg = request.query_params.get('self_help_group')
+        region = request.query_params.get('region')
+        zone = request.query_params.get('zone')
+        woreda = request.query_params.get('woreda')
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+        facilitator = request.query_params.get('facilitator')
+
+        # Build filters for SHG and Member
+        shg_filters = Q()
+        member_filters = Q()
+
+        # SHG filtering logic
+        if cluster:
+            shg_filters &= Q(cluster__id=cluster)
+            if shg:
+                shg_filters &= Q(id=shg)
+        elif facilitator:
+            # facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+            # facilitator_id = facilitator_entity.id if facilitator_entity else None
+            shg_filters &= Q(facilitator=facilitator)
+            if shg:
+                shg_filters &= Q(id=shg)
+        elif region:
+            shg_filters &= Q(region__iexact=region)
+            if zone:
+                shg_filters &= Q(Zone__iexact=zone)
+            if woreda:
+                shg_filters &= Q(woreda__iexact=woreda)
+        if start_date and end_date:
+            shg_filters &= Q(created_at__range=[start_date, end_date])
+
+        # Get filtered SHGs
+        shgs = SelfHelpGroup.objects.filter(shg_filters)
+
+        # Member filtering logic (based on filtered SHGs)
+        member_filters &= Q(group__in=shgs)
+        if start_date and end_date:
+            member_filters &= Q(created_at__range=[start_date, end_date])
+        members = Member.objects.filter(member_filters)
+
+        # AnnualData, SixMonthData, AnnualChildrenStatus, AnnualSelfHelpGroupData filter by members or SHGs
+        annual_data = AnnualData.objects.filter(member__in=members)
+        six_month_data = SixMonthData.objects.filter(member__in=members)
+        children_status = AnnualChildrenStatus.objects.filter(member__in=members)
+        group_status = AnnualSelfHelpGroupData.objects.filter(group__in=shgs)
+
+        # Cluster filtering (if cluster param given)
+        cluster_filters = Q()
+        if cluster:
+            cluster_filters &= Q(id=cluster)
+        clusters = Cluster.objects.filter(cluster_filters) if cluster else Cluster.objects.all()
+
         # Create a BytesIO stream to hold the ZIP file
         zip_buffer = BytesIO()
 
         with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
             # Helper to write a queryset to CSV and add to ZIP
-            def add_model_to_zip(model, filename, fields):
+            def add_model_to_zip(queryset, filename, fields):
                 csv_file = StringIO()
                 writer = csv.writer(csv_file)
                 writer.writerow(fields)
-                for obj in model.objects.all():
+                for obj in queryset:
                     row = [getattr(obj, field, '') for field in fields]
                     writer.writerow(row)
                 zip_file.writestr(filename, csv_file.getvalue().encode('utf-8'))
 
             # Cluster
             cluster_fields = [f.name for f in Cluster._meta.fields]
-            add_model_to_zip(Cluster, 'clusters.csv', cluster_fields)
+            add_model_to_zip(clusters, 'clusters.csv', cluster_fields)
 
             # SelfHelpGroup
             shg_fields = [f.name for f in SelfHelpGroup._meta.fields]
-            add_model_to_zip(SelfHelpGroup, 'self_help_groups.csv', shg_fields)
+            add_model_to_zip(shgs, 'self_help_groups.csv', shg_fields)
 
             # Member
             member_fields = [f.name for f in Member._meta.fields]
-            add_model_to_zip(Member, 'members.csv', member_fields)
+            add_model_to_zip(members, 'members.csv', member_fields)
 
             # AnnualData
             annual_fields = [f.name for f in AnnualData._meta.fields]
-            add_model_to_zip(AnnualData, 'annual_data.csv', annual_fields)
+            add_model_to_zip(annual_data, 'annual_data.csv', annual_fields)
 
             # SixMonthData
             six_month_fields = [f.name for f in SixMonthData._meta.fields]
-            add_model_to_zip(SixMonthData, 'six_month_data.csv', six_month_fields)
+            add_model_to_zip(six_month_data, 'six_month_data.csv', six_month_fields)
 
             # AnnualChildrenStatus
             children_status_fields = [f.name for f in AnnualChildrenStatus._meta.fields]
-            add_model_to_zip(AnnualChildrenStatus, 'children_status.csv', children_status_fields)
+            add_model_to_zip(children_status, 'children_status.csv', children_status_fields)
 
             # AnnualSelfHelpGroupData
             group_status_fields = [f.name for f in AnnualSelfHelpGroupData._meta.fields]
-            add_model_to_zip(AnnualSelfHelpGroupData, 'group_status.csv', group_status_fields)
+            add_model_to_zip(group_status, 'group_status.csv', group_status_fields)
 
         zip_buffer.seek(0)
         response = HttpResponse(zip_buffer, content_type='application/zip')
         response['Content-Disposition'] = 'attachment; filename="full_database_export.zip"'
         return response
+
+# ...existing code...

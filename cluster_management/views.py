@@ -30,11 +30,25 @@ class ClusterViewSet(ModelViewSet):
     ordering_fields = ['cluster_name', 'total_groups', 'created_at', 'updated_at']
     
     def get_queryset(self):
+        print("getting clusters")
         queryset = Cluster.objects.all().order_by('-updated_at')
+        start_date = self.request.query_params.get('start_date')
+        end_date = self.request.query_params.get('end_date')
+
+        # elif start_date:
+        #     queryset = queryset.filter(created_at__gte=start_date)
+        # elif end_date:
+        #     queryset = queryset.filter(created_at__lte=end_date)
+
 
         # return queryset
         user = self.request.user
         if user.user_type == "super_admin" or user.user_type == "head_office_admin":
+            if start_date and end_date:
+                # start_date_obj = parse_date(start_date)
+                # end_date_obj = parse_date(end_date)
+                # if start_date_obj and end_date_obj:
+                queryset = queryset.filter(created_at__date__range=[start_date, end_date])
             return queryset
         print(user.id)
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
@@ -46,7 +60,7 @@ class ClusterViewSet(ModelViewSet):
         print(user_type)
 
         if user_type == "facilitator":
-            queryset = Cluster.ojects.none()
+            queryset = Cluster.objects.none()
         elif user_type == "cluster_manager":
             queryset = queryset.filter(cluster_manager=entity_id)
         elif user_type == "report_super_admin":
@@ -54,6 +68,9 @@ class ClusterViewSet(ModelViewSet):
                 # super_admin and head_office_admin see all
         else:
             pass
+        
+        if start_date and end_date:
+            queryset = queryset.filter(created_at__date__range=[start_date, end_date])
 
         return queryset
 
@@ -93,11 +110,11 @@ class SelfHelpGroupViewSet(ModelViewSet):
             filters &= Q(woreda__iexact=woreda)
         if facilitator:
             # Try as WEEMAEntities id first, then as CustomUser id
-            facilitator_entity = WEEMAEntities.objects.filter(Q(id=facilitator) | Q(user_id=facilitator)).first()
-            if facilitator_entity:
-                filters &= Q(facilitator=facilitator_entity.id)
-            else:
-                return SelfHelpGroup.objects.none()
+            # facilitator_entity = WEEMAEntities.objects.filter(Q(id=facilitator) | Q(user_id=facilitator)).first()
+            # if facilitator_entity:
+            filters &= Q(facilitator=facilitator)
+        # else:
+        #     return SelfHelpGroup.objects.none()
         if start_date and end_date:
             filters &= Q(created_at__range=[start_date, end_date])
 
@@ -178,9 +195,6 @@ class MemberViewSet(ModelViewSet):
         start_date = request.query_params.get('start_date')
         end_date = request.query_params.get('end_date')
 
-        start_date_str = parsedate(start_date)
-        end_date_str = parsedate(end_date)
-
         filters = Q()
 
         if cluster:
@@ -194,14 +208,14 @@ class MemberViewSet(ModelViewSet):
         if woreda:
             filters &= Q(group__woreda__iexact=woreda)
         if facilitator:
-            facilitator_user_id = self.request.query_params.get('facilitator')
-            if facilitator_user_id:
-                facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator_user_id).first()
-                if facilitator_entity:
-                    facilitator_id = facilitator_entity.id
-                    filters &= Q(group__facilitator=facilitator_id)
+            # facilitator_user_id = self.request.query_params.get('facilitator')
+            # if facilitator_user_id:
+            #     facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator_user_id).first()
+            #     if facilitator_entity:
+            #         facilitator_id = facilitator_entity.id
+            filters &= Q(group__facilitator=facilitator)
         if start_date and end_date:
-            filters &= Q(created_at__range=[start_date_str, end_date_str])
+            filters &= Q(created_at__range=[start_date, end_date])
         elif start_date:
             filters &= Q(created_at__gte=start_date)
         elif end_date:
@@ -346,7 +360,7 @@ class PaginatedMemberViewSet(ModelViewSet):
     serializer_class = MemberSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = [
-        'gender',
+        # 'gender',
         'marital_status',
         'religion',
         'is_other_shg_member_in_house',
@@ -354,7 +368,7 @@ class PaginatedMemberViewSet(ModelViewSet):
         'group',
         'hh_size',
         'group__cluster',
-        'group__cluster'
+        # 'group__facilitator'
     ]
     ordering_fields = ['hh_size', 'created_at', 'updated_at']
     pagination_class = CustomPageNumberPagination
@@ -366,12 +380,21 @@ class PaginatedMemberViewSet(ModelViewSet):
         start_date = self.request.query_params.get('start_date')
         end_date = self.request.query_params.get('end_date')
         request = self.request
+        facilitator = request.query_params.get('group__facilitator')
 
         # Search logic
         if search:
             queryset = queryset.filter(
-                Q(first_name__icontains=search) | Q(last_name__icontains=search)
+                Q(first_name__icontains=search) | Q(last_name__icontains=search) | Q(contact_details__icontains=search) | Q(gender__icontains=search)
             )
+
+        if facilitator:
+            # facilitator_user_id = self.request.query_params.get('group__facilitator')
+            # if facilitator_user_id:
+            #     facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator_user_id).first()
+            #     if facilitator_entity:
+            #         facilitator_id = facilitator_entity.id
+            queryset = queryset.filter(group__facilitator=facilitator)
         if start_date and end_date:
             start_date_str = parse_date(start_date)
             end_date_str = parse_date(end_date)
