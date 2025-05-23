@@ -1080,18 +1080,12 @@ class FilteredSummaryReportView(APIView):
         if cluster:
             shg_filters &= Q(cluster__id=cluster)
             member_filters &= Q(group__cluster__id=cluster)
-            if shg:
-                shg_filters &= Q(id=shg)
-                member_filters &= Q(group__id=shg)
         elif facilitator:
             # facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
             # facilitator_id = facilitator_entity.id if facilitator_entity else None
             # print("facilitator id", facilitator_id)
             shg_filters &= Q(facilitator__id=facilitator)
             member_filters &= Q(group__facilitator__id=facilitator)
-            if shg:
-                shg_filters &= Q(id=shg)
-                member_filters &= Q(group__id=shg)
         # Region/zone/woreda filtering
         elif region:
             shg_filters &= Q(region__iexact=region)
@@ -1106,6 +1100,10 @@ class FilteredSummaryReportView(APIView):
         if start_date and end_date:
             shg_filters &= Q(created_at__range=[start_date, end_date])
             member_filters &= Q(created_at__range=[start_date, end_date])
+        
+        if shg:
+            shg_filters &= Q(id=shg)
+            member_filters &= Q(group__id=shg)
 
         # Query filtered SHGs and Members
         shgs = SelfHelpGroup.objects.filter(shg_filters)

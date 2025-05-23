@@ -40,6 +40,7 @@ class LocationAnalyticsGraphsPDFView(APIView):
         woreda = request.query_params.get("woreda", None)
         json = request.query_params.get("json", None)
         facilitator = request.query_params.get("facilitator", None)
+        group = request.query_params.get("group", None)
 
         start_date = parse_datetime(start_date_str) if start_date_str else None
         end_date = parse_datetime(end_date_str) if end_date_str else None
@@ -54,6 +55,7 @@ class LocationAnalyticsGraphsPDFView(APIView):
             zone=zone,
             woreda=woreda,
             facilitator=facilitator,
+            group=group
         )
         if "error" in analytics:
             return Response(analytics, status=status.HTTP_400_BAD_REQUEST)

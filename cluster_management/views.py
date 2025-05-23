@@ -16,6 +16,10 @@ from django.core.exceptions import ObjectDoesNotExist
 from rest_framework.response import Response
 from django.db.models import Q
 from django.utils.dateparse import parse_datetime, parse_date
+from django.db.models.functions import Concat
+from django.db.models import Value as V
+
+
 
 
 
@@ -182,8 +186,12 @@ class MemberViewSet(ModelViewSet):
         request = self.request
 
         if search:
-            queryset = queryset.filter(
-                Q(first_name__icontains=search) | Q(last_name__icontains=search)
+            queryset = queryset.annotate(
+                full_name=Concat('first_name', V(' '), 'last_name')
+            ).filter(
+                Q(first_name__icontains=search) |
+                Q(last_name__icontains=search) |
+                Q(full_name__icontains=search)
             )
 
         cluster = request.query_params.get('cluster')
@@ -384,8 +392,12 @@ class PaginatedMemberViewSet(ModelViewSet):
 
         # Search logic
         if search:
-            queryset = queryset.filter(
-                Q(first_name__icontains=search) | Q(last_name__icontains=search) | Q(contact_details__icontains=search) | Q(gender__icontains=search)
+            queryset = queryset.annotate(
+                full_name=Concat('first_name', V(' '), 'last_name')
+            ).filter(
+                Q(first_name__icontains=search) |
+                Q(last_name__icontains=search) |
+                Q(full_name__icontains=search)
             )
 
         if facilitator:

@@ -8,6 +8,10 @@ from .pagination import CustomPageNumberPagination
 from .permissions import GroupPermission
 from .utils.cloudinary_helper import handle_multiple_uploads
 from rest_framework.response import Response
+from django.db.models.functions import Concat
+from django.db.models import Value as V
+from django.db.models import Q
+
 
 class CustomUserViewSet(ModelViewSet):
     user_permissions = {
@@ -23,7 +27,7 @@ class CustomUserViewSet(ModelViewSet):
     # pagination_class = CustomPageNumberPagination
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = ['user_type', 'is_active', 'is_superuser']
-    search_fields = ['username', 'first_name', 'last_name', 'email']
+    search_fields = ['username', 'email']
     ordering_fields = ['username', 'created_at', 'updated_at']
 
     def get_queryset(self):
@@ -40,7 +44,7 @@ class CustomUserViewSet(ModelViewSet):
         if entity:
             entity_id = entity.id
             user_type = entity.user.user_type
-            print("ola facil user type ", user_type)
+            print("ola facil user type ", user_type, "facil ", user_type_param)
 
             if user_type != 'report_super_admin':
                 return queryset
@@ -122,6 +126,32 @@ class WEEMAEntitiesViewSet(ModelViewSet, ProfileUpdateMixin):
             else:
                 permissions.append(permission)
         return permissions
+    
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        request = self.request
+        user = request.user
+
+        user_type_param = request.query_params.get('user__user_type')
+
+        user = self.request.user
+        print(user.id)
+
+        entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        if entity:
+            entity_id = entity.id
+            user_type = entity.user.user_type
+            print("ola facil user type ", user_type, "facil ", user_type_param)
+
+            if user_type != 'report_super_admin':
+                return queryset
+
+            if user_type == 'report_super_admin' and user_type_param == 'facilitator':
+                queryset = queryset.filter(
+                    user__user_type='facilitator',
+                    report_super_admin=entity.id
+                )
+        return queryset
 
    
         
