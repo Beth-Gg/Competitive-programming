@@ -173,7 +173,7 @@ class MemberViewSet(ModelViewSet):
         'group',
         'hh_size',
         'group__cluster',
-        'group__cluster',
+        'group__facilitator',
         'created_at',
     ]
     search_fields = ['first_name', 'last_name', 'name', 'hh_size', 'religion']
