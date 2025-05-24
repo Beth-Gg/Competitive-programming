@@ -42,6 +42,7 @@ CORS_ALLOW_CREDENTIALS = True
 ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '*']
 CORS_ALLOW_HEADERS = ['*']
 DEBUG = env("DEBUG")
+FRONTEND_BASE_URL = env('FRONTEND_BASE_URL', default='localhost:3000')
 
 
 # Application definition
