@@ -24,6 +24,8 @@ from io import BytesIO, StringIO
 from io import BytesIO
 from datetime import datetime
 
+from collections import defaultdict
+
 from .utils.analytics_util import get_location_level_group_report, get_location_level_loan_saving_report, get_location_level_hh_report  
 import os
 from django.conf import settings
@@ -1391,4 +1393,179 @@ class DownloadFullDatabaseAPIView(APIView):
         response['Content-Disposition'] = 'attachment; filename="full_database_export.zip"'
         return response
 
-# ...existing code...
+
+class PPIScoreChartView(APIView):
+    LOOKUP_TABLE = [
+        ((0, 4), 74.8), ((5, 9), 74.8), ((10, 14), 57.4), ((15, 19), 52.2),
+        ((20, 24), 47.0), ((25, 29), 36.5), ((30, 34), 31.8), ((35, 39), 25.8),
+        ((40, 44), 16.1), ((45, 49), 12.3), ((50, 54), 11.9), ((55, 59), 8.4),
+        ((60, 64), 4.5), ((65, 69), 3.1), ((70, 74), 2.7), ((75, 79), 1.4),
+        ((80, 84), 0.9), ((85, 89), 0.9), ((90, 94), 0.0), ((95, 100), 0.0)
+    ]
+
+    @classmethod
+    def calculate_ppi_score(cls, instance):
+        score = 0
+        # ... scoring logic as before, but use 'cls' if you need class vars ...
+        if instance.household_size <= 4:
+            score += 11
+        elif 5 <= instance.household_size <= 6:
+            score += 6
+        else:
+            score += 0
+
+        if instance.family_size == 0:
+            score += 10
+        elif 1 <= instance.family_size <= 2:
+            score += 6
+        else:
+            score += 0
+
+        floor_scores = {
+            "Mud/Dung": 0,
+            "Bamboo/Reed": 12,
+            "Wood planks": 12,
+            "Parquet or polished wood": 12,
+            "Cement screed": 12,
+            "Plastic tiles": 12,
+            "Cement tiles": 12,
+            "Brick tiles": 12,
+            "Ceramic/Marble tiles": 12,
+            "Other": 12,
+        }
+        score += floor_scores.get(instance.floor_material, 0)
+
+        light_scores = {
+            "Electricity meter - Private": 7,
+            "Electricity meter - Shared": 7,
+            "Electricity from generator": 7,
+            "Solar energy": 5,
+            "Bio-gas": 5,
+            "Flashlight, Rechargeable battery": 5,
+            "Lantern, Lamp": 0,
+            "Flashlight, Regular batteries": 5,
+            "Lantern, covered flame": 0,
+            "Lantern, uncovered flame": 0,
+            "Candle/Wax": 0,
+            "Firewood": 0,
+            "Other": 0
+        }
+        score += light_scores.get(instance.main_light_source, 0)
+
+        if instance.consumed_tomatoes == "yes":
+            score += 9
+        if instance.consumed_potatoes == "yes":
+            score += 9
+        if instance.consumed_tea == "yes":
+            score += 11
+        if instance.bought_soap == "yes":
+            score += 9
+        if instance.bought_charcoal == "yes":
+            score += 10
+
+        return score
+
+    @classmethod
+    def get_likelihood(cls, score):
+        for (min_s, max_s), likelihood in cls.LOOKUP_TABLE:
+            if min_s <= score <= max_s:
+                return likelihood
+        return 0.0
+
+    def get(self, request):
+        
+        cluster = request.query_params.get('cluster')
+        shg = request.query_params.get('self_help_group')
+        region = request.query_params.get('region')
+        zone = request.query_params.get('zone')
+        woreda = request.query_params.get('woreda')
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+        facilitator = request.query_params.get('facilitator')
+
+        member_filters = Q()
+
+        user = request.user
+        user_type = getattr(user, "user_type", None)
+        print("filtered member list user type", user_type)
+        print("weema ", user.weemaentities)
+
+        entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        entity_id = entity.id
+
+
+        # User-based access control
+        if user_type == "facilitator":
+            facilitated_groups = SelfHelpGroup.objects.filter(facilitator=entity_id)
+            member_filters &= Q(group__in=facilitated_groups)
+        elif user_type == "cluster_manager":
+            managed_clusters = Cluster.objects.filter(cluster_manager=entity_id)
+            groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
+            member_filters &= Q(group__in=groups_in_clusters)
+        elif user_type == "report_super_admin":
+            managed_clusters = Cluster.objects.filter(office_level_admin=entity_id)
+            groups_in_clusters = SelfHelpGroup.objects.filter(cluster__in=managed_clusters)
+            member_filters &= Q(group__in=groups_in_clusters)
+        # Super admin and head office admin: no restriction
+
+        # Cluster/group filtering
+        if cluster:
+            member_filters &= Q(group__cluster__id=cluster)
+            if shg:
+                member_filters &= Q(group__id=shg)
+
+        elif facilitator:
+            member_filters &= Q(group__facilitator=facilitator)
+            if shg:
+                member_filters &= Q(group__id=shg)
+        # Region/zone/woreda filtering
+        elif region:
+            member_filters &= Q(group__region__iexact=region)
+            if zone:
+                member_filters &= Q(group__Zone__iexact=zone)
+            if woreda:
+                member_filters &= Q(group__woreda__iexact=woreda)
+        # Only date filtering (if no cluster or region)
+        if start_date and end_date:
+            member_filters &= Q(created_at__range=[start_date, end_date])
+
+        # Query filtered Members
+        members = Member.objects.filter(member_filters)
+        annual_data = AnnualData.objects.filter(member__in=members)
+
+        results = defaultdict(int)
+
+        for instance in annual_data:
+            score = self.calculate_ppi_score(instance)
+            likelihood = self.get_likelihood(score)  # Returns a float (e.g., 74.8)
+            results[score] += 1 
+
+        score_probability_map = {
+            score: round(self.get_likelihood(score) / 100, 4)
+               for score in results.keys()
+        }
+
+        scores_data = []
+        for score, count in results.items():
+            probability = score_probability_map.get(score, 0.0)
+            scores_data.append({
+                "score": score,
+                "count": count,
+                "probability": probability,
+            })
+
+        scores_data.sort(key=lambda x: x["score"])
+
+        households_below_poverty_line = sum(
+            item["count"] for item in scores_data if item["probability"] >= 0.5
+        )
+
+        total_score = sum(item["score"] * item["count"] for item in scores_data)
+        average_score = round(total_score / sum(item["count"] for item in scores_data) if scores_data else 0, 4)
+
+        return Response({
+            "scores": scores_data,
+            "average_score": average_score,
+            "households_below_poverty_line": households_below_poverty_line,
+            "total_households": sum(item["count"] for item in scores_data),
+        })

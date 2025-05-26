@@ -17,6 +17,7 @@ from .views import (
     FilteredMemberListAPIView,
     FilteredSHGListAPIView,
     DownloadFullDatabaseAPIView,
+    PPIScoreChartView
 )
 from .graph_views import LocationAnalyticsGraphsPDFView, GroupLevelFinancialMetricsAPIView, DownloadReportAPIView
 
@@ -39,6 +40,7 @@ urlpatterns = [
     path('reports/pdf/graph/quality-control', GroupLevelFinancialMetricsAPIView.as_view(), name="pdf_graph_quality_control_report"),
     path('reports/dump-report-csv', DownloadReportAPIView.as_view(), name="dump_report_data"),
     path('reports/dump-all-data/', DownloadFullDatabaseAPIView.as_view(), name='download_full_database'),
+    path('reports/ppi/', PPIScoreChartView.as_view(), name='generate_ppi_score_chart'),
 
     path('reports/group-financial-support/', GroupFinancialSupportTotalAPIView.as_view(), name='group-financial-support'),
     path('reports/filtered-summary/', FilteredSummaryReportView.as_view(), name='filtered-summary-report'),
