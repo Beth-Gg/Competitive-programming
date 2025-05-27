@@ -1487,8 +1487,6 @@ class PPIScoreChartView(APIView):
 
         user = request.user
         user_type = getattr(user, "user_type", None)
-        print("filtered member list user type", user_type)
-        print("weema ", user.weemaentities)
 
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
         entity_id = entity.id
