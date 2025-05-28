@@ -960,10 +960,10 @@ class GroupFinancialSupportTotalAPIView(APIView):
         user_type = getattr(user, "user_type", None)
         # if user.user_type == "super_admin" or user.user_type == "head_office_admin":
         #     return queryset
-        print("group financial support user type", user_type)
-        print("weema ", user.weemaentities)
         
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        if not entity:
+           return Response({"error": "No WEEMA entity found for user."}, status=400)
         entity_id = entity.id
 
 
@@ -1054,10 +1054,10 @@ class FilteredSummaryReportView(APIView):
         user_type = getattr(user, "user_type", None)
         # if user.user_type == "super_admin" or user.user_type == "head_office_admin":
         #     return queryset
-        print("filtered summary report user type", user_type)
-        print("weema ", user.weemaentities)
 
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        if not entity:
+           return Response({"error": "No WEEMA entity found for user."}, status=400)
         entity_id = entity.id
 
 
@@ -1152,10 +1152,10 @@ class FilteredMemberListAPIView(APIView):
 
         user = request.user
         user_type = getattr(user, "user_type", None)
-        print("filtered member list user type", user_type)
-        print("weema ", user.weemaentities)
 
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        if not entity:
+           return Response({"error": "No WEEMA entity found for user."}, status=400)
         entity_id = entity.id
 
 
@@ -1235,10 +1235,11 @@ class FilteredSHGListAPIView(APIView):
 
         user = request.user
         user_type = getattr(user, "user_type", None)
-        print("filtered shg list user type", user_type)
-        print("weema ", user.weemaentities)
 
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        if not entity:
+           return Response({"error": "No WEEMA entity found for user."}, status=400)
+        
         entity_id = entity.id
 
         # User-based access control
@@ -1489,6 +1490,8 @@ class PPIScoreChartView(APIView):
         user_type = getattr(user, "user_type", None)
 
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
+        if not entity:
+           return Response({"error": "No WEEMA entity found for user."}, status=400)
         entity_id = entity.id
 
 
