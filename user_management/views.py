@@ -11,6 +11,10 @@ from rest_framework.response import Response
 from django.db.models.functions import Concat
 from django.db.models import Value as V
 from django.db.models import Q
+from cluster_management.models import Cluster, SelfHelpGroup
+from rest_framework import status
+
+
 
 
 class CustomUserViewSet(ModelViewSet):
@@ -152,6 +156,40 @@ class WEEMAEntitiesViewSet(ModelViewSet, ProfileUpdateMixin):
                     report_super_admin=entity.id
                 )
         return queryset
+    
 
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        user_type = instance.user.user_type
+
+        # Check for facilitator
+        if user_type == 'facilitator':
+            group_count = SelfHelpGroup.objects.filter(facilitator=instance).count()
+            if group_count > 0:
+                return Response(
+                    {
+                        "error_code": "FACILITATOR_HAS_GROUPS",
+                        "detail": "Cannot delete facilitator: there are groups assigned to this facilitator.",
+                        "groups_count": group_count
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        # Check for cluster manager
+        if user_type == 'cluster_manager':
+            clusters = Cluster.objects.filter(cluster_manager=instance)
+            clusters_with_groups = clusters.filter(groups__isnull=False).distinct()
+            if clusters_with_groups.exists():
+                cluster_names = list(clusters_with_groups.values_list('cluster_name', flat=True))
+                return Response(
+                    {
+                        "error_code": "CLUSTER_MANAGER_HAS_GROUPS",
+                        "detail": "Cannot delete cluster manager: there are clusters with groups assigned to this manager.",
+                        "clusters_with_groups": cluster_names
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        return super().destroy(request, *args, **kwargs)
    
         
