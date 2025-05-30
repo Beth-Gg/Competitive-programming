@@ -1404,8 +1404,7 @@ class PPIScoreChartView(APIView):
         ((80, 84), 0.9), ((85, 89), 0.9), ((90, 94), 0.0), ((95, 100), 0.0)
     ]
 
-    @classmethod
-    def calculate_ppi_score(cls, instance):
+    def calculate_ppi_score(self, instance):
         score = 0
         # ... scoring logic as before, but use 'cls' if you need class vars ...
         if instance.household_size <= 4:
@@ -1466,14 +1465,18 @@ class PPIScoreChartView(APIView):
 
         return score
 
-    @classmethod
-    def get_likelihood(cls, score):
-        for (min_s, max_s), likelihood in cls.LOOKUP_TABLE:
+    def get_likelihood(self, score):
+        for (min_s, max_s), likelihood in self.LOOKUP_TABLE:
             if min_s <= score <= max_s:
                 return likelihood
         return 0.0
 
     def get(self, request):
+
+        print("request.user:", request.user)
+        print("request.user.is_authenticated:", request.user.is_authenticated)
+        print("request.auth:", getattr(request, "auth", None))
+        print("user_type:", getattr(request.user, "user_type", None))
         
         cluster = request.query_params.get('cluster')
         shg = request.query_params.get('self_help_group')
@@ -1488,10 +1491,12 @@ class PPIScoreChartView(APIView):
 
         user = request.user
         user_type = getattr(user, "user_type", None)
+        print("user: ", user.id)
 
         entity = WEEMAEntities.objects.filter(user_id=user.id).first()
         if not entity:
            return Response({"error": "No WEEMA entity found for user."}, status=400)
+        print("weema: ", entity)
         entity_id = entity.id
 
 
