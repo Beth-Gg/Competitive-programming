@@ -9,7 +9,7 @@ from django.dispatch import receiver
 from django.core.mail import send_mail, EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.utils.html import strip_tags
-
+from django.conf import settings
 
 class CustomTokenObtainPairView(TokenObtainPairView):
     serializer_class = CustomTokenObtainPairSerializer
@@ -38,6 +38,7 @@ def password_reset_token_created(sender, instance, reset_password_token, **kwarg
     html_content = render_to_string('emails/password_reset.html', {
         'name': reset_password_token.user.first_name,
         'token': reset_password_token.key,
+        'front': settings.FRONTEND_BASE_URL,
     })
 
     # Create a plain-text version by stripping HTML tags
