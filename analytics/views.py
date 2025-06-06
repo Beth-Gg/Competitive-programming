@@ -1406,7 +1406,19 @@ class PPIScoreChartView(APIView):
 
     def calculate_ppi_score(self, instance):
         score = 0
-        # ... scoring logic as before, but use 'cls' if you need class vars ...
+
+        # Q1: Region
+        region_scores = {
+            "Tigray": 2, "Afar": 6, "Amhara": 6, "Oromia": 12, "Somali": 0,
+            "Benishangul Gumuz": 6, "SNNP": 0, "Central Ethiopia": 0,
+            "South West": 0, "Gambela": 3, "Harar": 3, "Addis Ababa": 3,
+            "Dire Dawa": 4
+        }
+        # score += region_scores.get(instance.region, 0)
+        score += 0
+
+
+        # Q2: Household size
         if instance.household_size <= 4:
             score += 11
         elif 5 <= instance.household_size <= 6:
@@ -1414,6 +1426,7 @@ class PPIScoreChartView(APIView):
         else:
             score += 0
 
+        # Q3: Household members under 14
         if instance.family_size == 0:
             score += 10
         elif 1 <= instance.family_size <= 2:
@@ -1421,6 +1434,7 @@ class PPIScoreChartView(APIView):
         else:
             score += 0
 
+        # Q4: Floor material
         floor_scores = {
             "Mud/Dung": 0,
             "Bamboo/Reed": 12,
@@ -1435,6 +1449,7 @@ class PPIScoreChartView(APIView):
         }
         score += floor_scores.get(instance.floor_material, 0)
 
+        # Q5: Main light source
         light_scores = {
             "Electricity meter - Private": 7,
             "Electricity meter - Shared": 7,
@@ -1464,7 +1479,6 @@ class PPIScoreChartView(APIView):
             score += 10
 
         return score
-
     def get_likelihood(self, score):
         for (min_s, max_s), likelihood in self.LOOKUP_TABLE:
             if min_s <= score <= max_s:
@@ -1543,35 +1557,8 @@ class PPIScoreChartView(APIView):
 
         for instance in annual_data:
             score = self.calculate_ppi_score(instance)
-            likelihood = self.get_likelihood(score)  # Returns a float (e.g., 74.8)
-            results[score] += 1 
+            likelihood = self.get_likelihood(score)
+            results[likelihood] += 1
 
-        score_probability_map = {
-            score: round(self.get_likelihood(score) / 100, 4)
-               for score in results.keys()
-        }
-
-        scores_data = []
-        for score, count in results.items():
-            probability = score_probability_map.get(score, 0.0)
-            scores_data.append({
-                "score": score,
-                "count": count,
-                "probability": probability,
-            })
-
-        scores_data.sort(key=lambda x: x["score"])
-
-        households_below_poverty_line = sum(
-            item["count"] for item in scores_data if item["probability"] >= 0.5
-        )
-
-        total_score = sum(item["score"] * item["count"] for item in scores_data)
-        average_score = round(total_score / sum(item["count"] for item in scores_data) if scores_data else 0, 4)
-
-        return Response({
-            "scores": scores_data,
-            "average_score": average_score,
-            "households_below_poverty_line": households_below_poverty_line,
-            "total_households": sum(item["count"] for item in scores_data),
-        })
+        chart_data = [{"likelihood": k, "count": v} for k, v in sorted(results.items())]
+        return Response({"scores": chart_data}, status=status.HTTP_200_OK)
