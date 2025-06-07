@@ -72,20 +72,20 @@ def get_location_level_graph_data(user, start_date=None, end_date=None, cluster=
         members = Member.objects.filter(group__in=groups)
         total_members = members.count()
 
-        total_savings = AnnualData.objects.filter(member__in=members, **date_filters).aggregate(
-            total=Sum('total_savings')
+        total_savings = AnnualSelfHelpGroupData.objects.filter(group__in=groups, **date_filters).aggregate(
+            total=Sum('amount_regular_saving')
         )['total'] or 0
 
-        total_capital = SixMonthData.objects.filter(member__in=members, **date_filters).aggregate(
-            total=Sum('iga_capital')
+        total_capital = AnnualSelfHelpGroupData.objects.filter(group__in=groups, **date_filters).aggregate(
+            total=Sum('shg_capital')
         )['total'] or 0
 
         total_loan_circulated = SixMonthData.objects.filter(member__in=members, **date_filters).aggregate(
             total=Sum('loan_amount_received_shg')
         )['total'] or 0
 
-        max_loan_taken = SixMonthData.objects.filter(member__in=members, **date_filters).aggregate(
-            maximum=Max('loan_amount_received_shg')
+        max_loan_taken = AnnualSelfHelpGroupData.objects.filter(group__in=groups, **date_filters).aggregate(
+            maximum=Max('largest_loan_given')
         )['maximum'] or 0
 
         total_loan_other_sources = SixMonthData.objects.filter(member__in=members, **date_filters).aggregate(
