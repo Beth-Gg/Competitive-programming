@@ -1118,9 +1118,8 @@ class FilteredSummaryReportView(APIView):
 
         # Capital and Expenditure from related tables, filtered by members
         annual_shg_data = AnnualSelfHelpGroupData.objects.filter(group__in=shgs)
-        six_month_data = SixMonthData.objects.filter(member__in=members)
 
-        total_capital = six_month_data.aggregate(total=Sum('iga_capital'))['total'] or 0
+        total_capital = annual_shg_data.aggregate(total=Sum('shg_capital'))['total'] or 0
         total_expenditure = annual_shg_data.aggregate(total=Sum('expenditure_social_savings'))['total'] or 0
                 
         return Response({
