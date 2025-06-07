@@ -164,35 +164,34 @@ def get_group_level_financial_metrics(
         groups_qs = groups_qs.filter(created_at__range=(min_date, max_date))
 
     results = {}
+    
 
     for group in groups_qs:
         members = Member.objects.filter(group=group)
-
-        # Aggregate monthly savings from AnnualData for these members.
-        total_monthly_savings = AnnualData.objects.filter(member__in=members, **filters).aggregate(
-            total=Sum('total_savings')
-        )['total'] or 0
+        annual_data = AnnualData.objects.filter(member__in=members, **filters)
+        six_month_data = SixMonthData.objects.filter(member__in=members, **filters)
+        annual_shg_data = AnnualSelfHelpGroupData.objects.filter(group=group, **filters)
 
         # Convert monthly savings to weekly saving (if needed, adjust logic)
-        weekly_saving = total_monthly_savings
+        weekly_saving = annual_shg_data.aggregate(total=Sum('amount_regular_saving'))['total'] or 0
 
         # Total Capital from SixMonthData: sum of iga_capital
-        total_capital = SixMonthData.objects.filter(member__in=members, **filters).aggregate(
-            total=Sum('iga_capital')
+        total_capital = annual_shg_data.aggregate(
+            total=Sum('shg_capital')
         )['total'] or 0
 
         # Total Expenditure from AnnualSelfHelpGroupData: sum of expenditure_social_savings
-        total_expenditure = AnnualSelfHelpGroupData.objects.filter(group=group, **filters).aggregate(
+        total_expenditure = annual_shg_data.aggregate(
             total=Sum('expenditure_social_savings')
         )['total'] or 0
 
         # IGA Capital: average of iga_capital
-        avg_iga_capital = SixMonthData.objects.filter(member__in=members, **filters).aggregate(
+        avg_iga_capital = six_month_data.aggregate(
             avg=Avg('iga_capital')
         )['avg'] or 0
 
         # Approximate Monthly Income: average of approx_monthly_personal_income
-        avg_monthly_income = SixMonthData.objects.filter(member__in=members, **filters).aggregate(
+        avg_monthly_income = six_month_data.aggregate(
             avg=Avg('approx_monthly_personal_income')
         )['avg'] or 0
 
