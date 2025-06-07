@@ -1207,11 +1207,23 @@ class FilteredMemberListAPIView(APIView):
             member_filters &= Q(created_at__range=[start_date, end_date])
 
         # Query filtered Members
-        members = Member.objects.filter(member_filters)
+        members = Member.objects.filter(member_filters).select_related('group')
 
-        # Serialize all fields
-        serializer = MemberSerializer(members, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        response_data = list(
+            members.values(
+                'id',
+                'first_name',
+                'last_name',
+                'created_at',
+                'group_id',
+                'group__group_creation_date',  # This is the group's creation date
+            )
+        )
+
+        for item in response_data:
+            item['group_creation_date'] = item.pop('group__group_creation_date', None)
+
+        return Response(response_data, status=status.HTTP_200_OK)
     
 class FilteredSHGListAPIView(APIView):
     """
