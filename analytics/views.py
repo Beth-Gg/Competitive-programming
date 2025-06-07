@@ -33,6 +33,11 @@ from django.utils.dateparse import parse_date
 from data_collection.models import AnnualData, SixMonthData, AnnualSelfHelpGroupData
 from cluster_management.serializers import MemberSerializer, SelfHelpGroupSerializer
 
+from django.db.models import Model
+from openpyxl import Workbook
+from openpyxl.utils import get_column_letter
+import uuid
+import datetime
 
 class SystemLevelReportView(APIView):
     """
@@ -1297,11 +1302,120 @@ class FilteredSHGListAPIView(APIView):
         serializer = SelfHelpGroupSerializer(shgs, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+# class DownloadFullDatabaseAPIView(APIView):
+#     """
+#     Endpoint to download all major tables as CSVs in a single ZIP file,
+#     applying filters from query params to all tables.
+#     """
+#     def get(self, request):
+#         # Collect filter params
+#         cluster = request.query_params.get('cluster')
+#         shg = request.query_params.get('self_help_group')
+#         region = request.query_params.get('region')
+#         zone = request.query_params.get('zone')
+#         woreda = request.query_params.get('woreda')
+#         start_date = request.query_params.get('start_date')
+#         end_date = request.query_params.get('end_date')
+#         facilitator = request.query_params.get('facilitator')
+
+#         # Build filters for SHG and Member
+#         shg_filters = Q()
+#         member_filters = Q()
+
+#         # SHG filtering logic
+#         if cluster:
+#             shg_filters &= Q(cluster__id=cluster)
+#             if shg:
+#                 shg_filters &= Q(id=shg)
+#         elif facilitator:
+#             # facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
+#             # facilitator_id = facilitator_entity.id if facilitator_entity else None
+#             shg_filters &= Q(facilitator=facilitator)
+#             if shg:
+#                 shg_filters &= Q(id=shg)
+#         elif region:
+#             shg_filters &= Q(region__iexact=region)
+#             if zone:
+#                 shg_filters &= Q(Zone__iexact=zone)
+#             if woreda:
+#                 shg_filters &= Q(woreda__iexact=woreda)
+#         if start_date and end_date:
+#             shg_filters &= Q(created_at__range=[start_date, end_date])
+
+#         # Get filtered SHGs
+#         shgs = SelfHelpGroup.objects.filter(shg_filters)
+
+#         # Member filtering logic (based on filtered SHGs)
+#         member_filters &= Q(group__in=shgs)
+#         if start_date and end_date:
+#             member_filters &= Q(created_at__range=[start_date, end_date])
+#         members = Member.objects.filter(member_filters)
+
+#         # AnnualData, SixMonthData, AnnualChildrenStatus, AnnualSelfHelpGroupData filter by members or SHGs
+#         annual_data = AnnualData.objects.filter(member__in=members)
+#         six_month_data = SixMonthData.objects.filter(member__in=members)
+#         children_status = AnnualChildrenStatus.objects.filter(member__in=members)
+#         group_status = AnnualSelfHelpGroupData.objects.filter(group__in=shgs)
+
+#         # Cluster filtering (if cluster param given)
+#         cluster_filters = Q()
+#         if cluster:
+#             cluster_filters &= Q(id=cluster)
+#         clusters = Cluster.objects.filter(cluster_filters) if cluster else Cluster.objects.all()
+
+#         # Create a BytesIO stream to hold the ZIP file
+#         zip_buffer = BytesIO()
+
+#         with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+#             # Helper to write a queryset to CSV and add to ZIP
+#             def add_model_to_zip(queryset, filename, fields):
+#                 csv_file = StringIO()
+#                 writer = csv.writer(csv_file)
+#                 writer.writerow(fields)
+#                 for obj in queryset:
+#                     row = [getattr(obj, field, '') for field in fields]
+#                     writer.writerow(row)
+#                 zip_file.writestr(filename, csv_file.getvalue().encode('utf-8'))
+
+#             # Cluster
+#             cluster_fields = [f.name for f in Cluster._meta.fields]
+#             add_model_to_zip(clusters, 'clusters.csv', cluster_fields)
+
+#             # SelfHelpGroup
+#             shg_fields = [f.name for f in SelfHelpGroup._meta.fields]
+#             add_model_to_zip(shgs, 'self_help_groups.csv', shg_fields)
+
+#             # Member
+#             member_fields = [f.name for f in Member._meta.fields]
+#             add_model_to_zip(members, 'members.csv', member_fields)
+
+#             # AnnualData
+#             annual_fields = [f.name for f in AnnualData._meta.fields]
+#             add_model_to_zip(annual_data, 'annual_data.csv', annual_fields)
+
+#             # SixMonthData
+#             six_month_fields = [f.name for f in SixMonthData._meta.fields]
+#             add_model_to_zip(six_month_data, 'six_month_data.csv', six_month_fields)
+
+#             # AnnualChildrenStatus
+#             children_status_fields = [f.name for f in AnnualChildrenStatus._meta.fields]
+#             add_model_to_zip(children_status, 'children_status.csv', children_status_fields)
+
+#             # AnnualSelfHelpGroupData
+#             group_status_fields = [f.name for f in AnnualSelfHelpGroupData._meta.fields]
+#             add_model_to_zip(group_status, 'group_status.csv', group_status_fields)
+
+#         zip_buffer.seek(0)
+#         response = HttpResponse(zip_buffer, content_type='application/zip')
+#         response['Content-Disposition'] = 'attachment; filename="full_database_export.zip"'
+#         return response
 class DownloadFullDatabaseAPIView(APIView):
     """
-    Endpoint to download all major tables as CSVs in a single ZIP file,
+    Endpoint to download all major tables as Excel sheets in a single XLSX file,
     applying filters from query params to all tables.
     """
+    MAX_RECORDS = 20000  # Limit records if no filters for safety
+
     def get(self, request):
         # Collect filter params
         cluster = request.query_params.get('cluster')
@@ -1311,9 +1425,8 @@ class DownloadFullDatabaseAPIView(APIView):
         woreda = request.query_params.get('woreda')
         start_date = request.query_params.get('start_date')
         end_date = request.query_params.get('end_date')
-        facilitator = request.query_params.get('facilitator')
+        facilitator = request.query_params.get('facilitator')  # This is WEEMAEntities.id
 
-        # Build filters for SHG and Member
         shg_filters = Q()
         member_filters = Q()
 
@@ -1323,8 +1436,6 @@ class DownloadFullDatabaseAPIView(APIView):
             if shg:
                 shg_filters &= Q(id=shg)
         elif facilitator:
-            # facilitator_entity = WEEMAEntities.objects.filter(user_id=facilitator).first()
-            # facilitator_id = facilitator_entity.id if facilitator_entity else None
             shg_filters &= Q(facilitator=facilitator)
             if shg:
                 shg_filters &= Q(id=shg)
@@ -1358,51 +1469,118 @@ class DownloadFullDatabaseAPIView(APIView):
             cluster_filters &= Q(id=cluster)
         clusters = Cluster.objects.filter(cluster_filters) if cluster else Cluster.objects.all()
 
-        # Create a BytesIO stream to hold the ZIP file
-        zip_buffer = BytesIO()
+        # If no filters, limit records for safety/performance
+        no_filters = not any([cluster, shg, region, zone, woreda, start_date, end_date, facilitator])
+        record_limit = self.MAX_RECORDS if no_filters else None
 
-        with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
-            # Helper to write a queryset to CSV and add to ZIP
-            def add_model_to_zip(queryset, filename, fields):
-                csv_file = StringIO()
-                writer = csv.writer(csv_file)
-                writer.writerow(fields)
-                for obj in queryset:
-                    row = [getattr(obj, field, '') for field in fields]
-                    writer.writerow(row)
-                zip_file.writestr(filename, csv_file.getvalue().encode('utf-8'))
+        # Create Excel workbook
+        wb = Workbook()
+        wb.remove(wb.active)  # Remove the default sheet
 
-            # Cluster
-            cluster_fields = [f.name for f in Cluster._meta.fields]
-            add_model_to_zip(clusters, 'clusters.csv', cluster_fields)
+        def add_model_to_sheet(queryset, sheet_name, fields):
+            ws = wb.create_sheet(title=sheet_name)
+            ws.append(fields)
+            count = 0
+            for obj in queryset.iterator(chunk_size=1000):
+                if record_limit and count >= record_limit:
+                    break
+                row = []
+                for field in fields:
+                    value = getattr(obj, field, '')
+                    # UUIDs
+                    if isinstance(value, uuid.UUID):
+                        value = str(value)
+                    # Related model instances
+                    elif isinstance(value, Model):
+                        value = str(getattr(value, 'id', value))
+                    # Lists, tuples, sets
+                    elif isinstance(value, (list, tuple, set)):
+                        value = ', '.join(str(v) for v in value)
+                    # Datetime/time with timezone
+                    elif isinstance(value, (datetime.datetime, datetime.time)):
+                        if getattr(value, 'tzinfo', None) is not None:
+                            value = value.replace(tzinfo=None)
+                    # Decimal, float, int, bool
+                    elif isinstance(value, (float, int, bool)):
+                        value = str(value)
+                    # None
+                    elif value is None:
+                        value = ''
+                    # Fallback for other types
+                    else:
+                        try:
+                            value = str(value)
+                        except Exception:
+                            value = repr(value)
+                    row.append(value)
+                ws.append(row)
+                count += 1
+            # Optional: set column widths for readability
+            for i, _ in enumerate(fields, 1):
+                ws.column_dimensions[get_column_letter(i)].width = 18
 
-            # SelfHelpGroup
-            shg_fields = [f.name for f in SelfHelpGroup._meta.fields]
-            add_model_to_zip(shgs, 'self_help_groups.csv', shg_fields)
+        # Cluster
+        cluster_fields = [f.name for f in Cluster._meta.fields]
+        add_model_to_sheet(clusters, 'Clusters', cluster_fields)
 
-            # Member
-            member_fields = [f.name for f in Member._meta.fields]
-            add_model_to_zip(members, 'members.csv', member_fields)
+        # Facilitators Sheet (filtered by WEEMAEntities.id if facilitator param is present)
+        facilitator_qs = WEEMAEntities.objects.filter(user__user_type='facilitator')
+        if facilitator:
+            facilitator_qs = facilitator_qs.filter(id=facilitator)
+        facilitator_qs = facilitator_qs.select_related('user')
+        ws_facilitator = wb.create_sheet(title='Facilitators')
+        ws_facilitator.append([
+            'facilitator_id', 'user_id', 'first_name', 'last_name', 'email', 'user_name'
+        ])
+        for facilitator_obj in facilitator_qs.iterator(chunk_size=1000):
+            row = [
+                str(facilitator_obj.id),  # WEEMAEntities primary key
+                str(facilitator_obj.user_id),  # Related CustomUser ID
+                facilitator_obj.user.first_name if facilitator_obj.user else '',
+                facilitator_obj.user.last_name if facilitator_obj.user else '',
+                facilitator_obj.user.email if facilitator_obj.user else '',
+                facilitator_obj.user.username if facilitator_obj.user else '',
+            ]
+            ws_facilitator.append(row)
+        for i, _ in enumerate(ws_facilitator[1], 1):
+            ws_facilitator.column_dimensions[get_column_letter(i)].width = 18
 
-            # AnnualData
-            annual_fields = [f.name for f in AnnualData._meta.fields]
-            add_model_to_zip(annual_data, 'annual_data.csv', annual_fields)
+        # SelfHelpGroup
+        shg_fields = [f.name for f in SelfHelpGroup._meta.fields]
+        add_model_to_sheet(shgs, 'SelfHelpGroups', shg_fields)
 
-            # SixMonthData
-            six_month_fields = [f.name for f in SixMonthData._meta.fields]
-            add_model_to_zip(six_month_data, 'six_month_data.csv', six_month_fields)
+        # Member
+        member_fields = [f.name for f in Member._meta.fields]
+        add_model_to_sheet(members, 'Members', member_fields)
 
-            # AnnualChildrenStatus
-            children_status_fields = [f.name for f in AnnualChildrenStatus._meta.fields]
-            add_model_to_zip(children_status, 'children_status.csv', children_status_fields)
+        # AnnualData
+        annual_fields = [f.name for f in AnnualData._meta.fields]
+        add_model_to_sheet(annual_data, 'AnnualData', annual_fields)
 
-            # AnnualSelfHelpGroupData
-            group_status_fields = [f.name for f in AnnualSelfHelpGroupData._meta.fields]
-            add_model_to_zip(group_status, 'group_status.csv', group_status_fields)
+        # SixMonthData
+        six_month_fields = [f.name for f in SixMonthData._meta.fields]
+        add_model_to_sheet(six_month_data, 'SixMonthData', six_month_fields)
 
-        zip_buffer.seek(0)
-        response = HttpResponse(zip_buffer, content_type='application/zip')
-        response['Content-Disposition'] = 'attachment; filename="full_database_export.zip"'
+        # AnnualChildrenStatus
+        children_status_fields = [f.name for f in AnnualChildrenStatus._meta.fields]
+        add_model_to_sheet(children_status, 'ChildrenStatus', children_status_fields)
+
+        # AnnualSelfHelpGroupData
+        group_status_fields = [f.name for f in AnnualSelfHelpGroupData._meta.fields]
+        add_model_to_sheet(group_status, 'GroupStatus', group_status_fields)
+
+        # Save workbook to BytesIO
+        output = BytesIO()
+        wb.save(output)
+        output.seek(0)
+
+        response = HttpResponse(
+            output,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = 'attachment; filename="full_database_export.xlsx"'
+        if no_filters:
+            response['X-Warning'] = f"Export limited to {self.MAX_RECORDS} records per table for performance."
         return response
 
 
