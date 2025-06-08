@@ -36,6 +36,7 @@ from cluster_management.serializers import MemberSerializer, SelfHelpGroupSerial
 from django.db.models import Model
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
+from openpyxl.styles import Font, PatternFill
 import uuid
 import datetime
 
@@ -1417,7 +1418,6 @@ class DownloadFullDatabaseAPIView(APIView):
     MAX_RECORDS = 20000  # Limit records if no filters for safety
 
     def get(self, request):
-        # Collect filter params
         cluster = request.query_params.get('cluster')
         shg = request.query_params.get('self_help_group')
         region = request.query_params.get('region')
@@ -1473,13 +1473,18 @@ class DownloadFullDatabaseAPIView(APIView):
         no_filters = not any([cluster, shg, region, zone, woreda, start_date, end_date, facilitator])
         record_limit = self.MAX_RECORDS if no_filters else None
 
-        # Create Excel workbook
         wb = Workbook()
         wb.remove(wb.active)  # Remove the default sheet
+
+        header_fill = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")
+        header_font = Font(bold=True)
 
         def add_model_to_sheet(queryset, sheet_name, fields):
             ws = wb.create_sheet(title=sheet_name)
             ws.append(fields)
+            for cell in ws[1]:
+                cell.fill = header_fill
+                cell.font = header_font
             count = 0
             for obj in queryset.iterator(chunk_size=1000):
                 if record_limit and count >= record_limit:
@@ -1515,7 +1520,6 @@ class DownloadFullDatabaseAPIView(APIView):
                     row.append(value)
                 ws.append(row)
                 count += 1
-            # Optional: set column widths for readability
             for i, _ in enumerate(fields, 1):
                 ws.column_dimensions[get_column_letter(i)].width = 18
 
@@ -1532,6 +1536,9 @@ class DownloadFullDatabaseAPIView(APIView):
         ws_facilitator.append([
             'facilitator_id', 'user_id', 'first_name', 'last_name', 'email', 'user_name'
         ])
+        for cell in ws_facilitator[1]:
+            cell.fill = header_fill
+            cell.font = header_font
         for facilitator_obj in facilitator_qs.iterator(chunk_size=1000):
             row = [
                 str(facilitator_obj.id),  # WEEMAEntities primary key
@@ -1582,8 +1589,7 @@ class DownloadFullDatabaseAPIView(APIView):
         if no_filters:
             response['X-Warning'] = f"Export limited to {self.MAX_RECORDS} records per table for performance."
         return response
-
-
+        
 class PPIScoreChartView(APIView):
     LOOKUP_TABLE = [
         ((0, 4), 74.8), ((5, 9), 74.8), ((10, 14), 57.4), ((15, 19), 52.2),

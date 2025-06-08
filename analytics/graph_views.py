@@ -22,6 +22,7 @@ from user_management.models import WEEMAEntities
 
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
+from openpyxl.styles import Font, PatternFill
 import uuid
 import datetime
 
@@ -680,6 +681,9 @@ class DownloadReportAPIView(APIView):
         wb = Workbook()
         wb.remove(wb.active)  # Remove default sheet
 
+        header_fill = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")
+        header_font = Font(bold=True)
+
         # --- 1. SHG Data Sheet ---
         ws_shg = wb.create_sheet(title='SHG Data')
         ws_shg.append([
@@ -687,6 +691,10 @@ class DownloadReportAPIView(APIView):
             'Total Saving', 'Total Capital', 'Total Loan Circulated',
             'Average Group IGA Capital', 'Total Expenditure on Social Saving'
         ])
+        for cell in ws_shg[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+
         locations = list(get_shg_queryset().exclude(location__isnull=True).exclude(location="").values_list('location', flat=True).distinct())
         for location in locations:
             shgs_loc = get_shg_queryset().filter(location=location)
@@ -697,12 +705,11 @@ class DownloadReportAPIView(APIView):
             no_shg = len(shg_ids)
             no_members = members_loc.count()
             total_hh_size = members_loc.aggregate(total=Sum('hh_size'))['total'] or 0
-            total_saving = AnnualData.objects.filter(member_id__in=member_ids_loc).aggregate(total=Sum('total_savings'))['total'] or 0 # check
-            # total_capital = SixMonthData.objects.filter(member_id__in=member_ids_loc).aggregate(total=Sum('shg_capital'))['total'] or 0
-            total_capital = AnnualSelfHelpGroupData.objects.filter(group_id__in=shg_ids).aggregate(total=Sum('shg_capital'))['total'] or 0
-            total_loan_circulated = SixMonthData.objects.filter(member_id__in=member_ids_loc).aggregate(total=Sum('loan_amount_received_shg'))['total'] or 0 #chec from
+            total_saving = AnnualData.objects.filter(member_id__in=member_ids_loc).aggregate(total=Sum('total_savings'))['total'] or 0
+            total_capital = SixMonthData.objects.filter(member__in=member_ids_loc).aggregate(total=Sum('iga_capital'))['total'] or 0
+            total_loan_circulated = SixMonthData.objects.filter(member_id__in=member_ids_loc).aggregate(total=Sum('loan_amount_received_shg'))['total'] or 0
             avg_group_iga_capital = SixMonthData.objects.filter(member_id__in=member_ids_loc).aggregate(avg=Avg('iga_capital'))['avg'] or 0
-            total_expenditure_social = AnnualSelfHelpGroupData.objects.filter(group_id__in=shg_ids).aggregate(total=Sum('expenditure_social_savings') )['total'] or 0
+            total_expenditure_social = AnnualSelfHelpGroupData.objects.filter(group_id__in=shg_ids).aggregate(total=Sum('expenditure_social_savings'))['total'] or 0
 
             ws_shg.append([
                 location, no_shg, no_members, total_hh_size, total_saving,
@@ -716,13 +723,17 @@ class DownloadReportAPIView(APIView):
             'Range of Individual IGA Capital', 'Amount of Loan from Other Sources',
             'Loan Taken Per Category (Purpose)', "Range of Member's Regular Saving"
         ])
+        for cell in ws_member[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+
         member_ids = list(get_member_queryset().values_list('id', flat=True))
         six_month_data = SixMonthData.objects.filter(member_id__in=member_ids)
         six_month_map = {}
         for sm in six_month_data:
             six_month_map.setdefault(sm.member_id, []).append(sm)
         annual_data_agg = AnnualData.objects.filter(member_id__in=member_ids).values('member_id').annotate(
-            min_saving=Min('total_savings'), max_saving=Max('total_savings'), max_round=Max('loan_rounds_taken')  
+            min_saving=Min('total_savings'), max_saving=Max('total_savings'), max_round=Max('loan_rounds_taken')
         )
         annual_agg_map = {a['member_id']: a for a in annual_data_agg}
 
@@ -732,7 +743,6 @@ class DownloadReportAPIView(APIView):
             no_shg_members = member.group.members.count() if member.group else 0
             max_loan_round = annual_agg_map.get(member.id, {}).get('max_round', 0) or 0
 
-            # Range of individual IGA capital
             sm_list = six_month_map.get(member.id, [])
             if sm_list:
                 min_cap = min([sm.iga_capital or 0 for sm in sm_list])
@@ -741,10 +751,8 @@ class DownloadReportAPIView(APIView):
                 min_cap = max_cap = 0
             iga_range = f"{min_cap} - {max_cap}"
 
-            # Amount of loan from other sources
             loan_other_sources = sum([sm.loan_amount_from_other_sources or 0 for sm in sm_list])
 
-            # Loan taken per category (purpose)
             purpose_totals = {}
             for sm in sm_list:
                 if sm.purpose_of_loan:
@@ -752,7 +760,6 @@ class DownloadReportAPIView(APIView):
                     purpose_totals[sm.purpose_of_loan] += sm.loan_amount_received_shg or 0
             loan_per_category = "; ".join([f"{k}: {v}" for k, v in purpose_totals.items() if v])
 
-            # Range of member's regular saving
             min_saving = annual_agg_map.get(member.id, {}).get('min_saving', 0) or 0
             max_saving = annual_agg_map.get(member.id, {}).get('max_saving', 0) or 0
             saving_range = f"{min_saving} - {max_saving}"
@@ -767,9 +774,12 @@ class DownloadReportAPIView(APIView):
         ws_household.append([
             'Created Date', 'Location', 'Total Household Size',
             'Total Child Mortality',
-            # 'Total Child Morbidity',
             '% School Age Children In School'
         ])
+        for cell in ws_household[1]:
+            cell.fill = header_fill
+            cell.font = header_font
+
         annual_data_map = {a.member_id: a for a in AnnualData.objects.filter(member_id__in=member_ids)}
         children_status_map = {c.member_id: c for c in AnnualChildrenStatus.objects.filter(member_id__in=member_ids)}
 
@@ -779,17 +789,7 @@ class DownloadReportAPIView(APIView):
             hh_size = member.hh_size or 0
 
             annual = annual_data_map.get(member.id)
-            # avg_meals = ''
-            # if annual:
-            #     meals = []
-            #     if hasattr(annual, 'meals_per_day_for_children'):
-            #         meals.append(getattr(annual, 'meals_per_day_for_children', 0))
-            #     if hasattr(annual, 'meals_per_day_for_adults'):
-            #         meals.append(getattr(annual, 'meals_per_day_for_adults', 0))
-            #     avg_meals = round(sum(meals) / len(meals), 2) if meals else ''
-
             total_child_mortality = annual.mortality_children_under_5 if annual else ''
-            # total_child_morbidity = getattr(annual, 'days_other_illness_children', '') if annual else ''  # check
 
             children_status = children_status_map.get(member.id)
             percent_in_school = ''
@@ -805,11 +805,9 @@ class DownloadReportAPIView(APIView):
                 percent_in_school = round((in_school / total) * 100, 2) if total else ''
 
             ws_household.append([
-                created_date, location, hh_size, 
-                total_child_mortality, 
-                # total_child_morbidity,
-                # avg_meals
-                 percent_in_school
+                created_date, location, hh_size,
+                total_child_mortality,
+                percent_in_school
             ])
 
         # Set column widths for readability (optional)
@@ -818,7 +816,6 @@ class DownloadReportAPIView(APIView):
                 ws.column_dimensions[get_column_letter(i)].width = 22
 
         # Save workbook to BytesIO
-        from io import BytesIO
         output = BytesIO()
         wb.save(output)
         output.seek(0)
@@ -828,6 +825,6 @@ class DownloadReportAPIView(APIView):
             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         )
         response['Content-Disposition'] = 'attachment; filename="report.xlsx"'
-        return response  
-        
+        return response
+              
 # ...existing code...      
