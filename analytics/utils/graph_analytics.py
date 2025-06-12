@@ -161,7 +161,7 @@ def get_group_level_financial_metrics(
         today = now().date()
         min_date = today - relativedelta(years=group_age + 1) + timedelta(days=1)
         max_date = today - relativedelta(years=group_age)
-        groups_qs = groups_qs.filter(created_at__range=(min_date, max_date))
+        groups_qs = groups_qs.filter(group_creation_date__range=(min_date, max_date))
 
     results = {}
     
