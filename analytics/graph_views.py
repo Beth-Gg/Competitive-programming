@@ -687,7 +687,7 @@ class DownloadReportAPIView(APIView):
         # --- 1. SHG Data Sheet ---
         ws_shg = wb.create_sheet(title='SHG Data')
         ws_shg.append([
-            'Location', 'No of SHG', 'No of Members', 'Total HH Size',
+            'Location', 'No of Members', 'Total HH Size',
             'Total Saving', 'Total Capital', 'Total Loan Circulated',
             'Average Group IGA Capital', 'Total Expenditure on Social Saving'
         ])
@@ -712,7 +712,7 @@ class DownloadReportAPIView(APIView):
             total_expenditure_social = AnnualSelfHelpGroupData.objects.filter(group_id__in=shg_ids).aggregate(total=Sum('expenditure_social_savings'))['total'] or 0
 
             ws_shg.append([
-                location, no_shg, no_members, total_hh_size, total_saving,
+                location, no_members, total_hh_size, total_saving,
                 total_capital, total_loan_circulated, avg_group_iga_capital, total_expenditure_social
             ])
 
