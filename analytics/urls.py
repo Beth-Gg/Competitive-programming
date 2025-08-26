@@ -1,5 +1,7 @@
 from django.urls import path
 from .views import (
+    MPIByRegionView,
+    MPIView,
     SystemLevelReportView,
     ClusterLevelReportView,
     SelfHelpGroupLevelReportView,
@@ -41,6 +43,8 @@ urlpatterns = [
     path('reports/dump-report-csv', DownloadReportAPIView.as_view(), name="dump_report_data"),
     path('reports/dump-all-data/', DownloadFullDatabaseAPIView.as_view(), name='download_full_database'),
     path('reports/ppi/', PPIScoreChartView.as_view(), name='generate_ppi_score_chart'),
+    path('reports/mpi', MPIView.as_view(), name='mpi_calculatons'), 
+    path('reports/mpi-by-region', MPIByRegionView.as_view(), name='mpi_calculatons'), 
 
     path('reports/group-financial-support/', GroupFinancialSupportTotalAPIView.as_view(), name='group-financial-support'),
     path('reports/filtered-summary/', FilteredSummaryReportView.as_view(), name='filtered-summary-report'),

@@ -25,6 +25,7 @@ from io import BytesIO
 from datetime import datetime
 
 from collections import defaultdict
+from collections import Counter
 
 from .utils.analytics_util import get_location_level_group_report, get_location_level_loan_saving_report, get_location_level_hh_report  
 import os
@@ -1757,3 +1758,216 @@ class PPIScoreChartView(APIView):
 
         chart_data = [{"likelihood": k, "count": v} for k, v in sorted(results.items())]
         return Response({"scores": chart_data}, status=status.HTTP_200_OK)
+
+
+class MPIView(APIView):
+    """
+    Returns multidimensional poverty metrics:
+    H (headcount), A (intensity), MPI (composite index),
+    dimension contributions, indicator deprivation rates,
+    and distribution by number of deprivations.
+    """
+
+    def get(self, request, format=None):
+        households = AnnualData.objects.all()
+        total_households = households.count()
+        if total_households == 0:
+            return Response({"error": "No data available"}, status=404)
+
+        poor_count = 0
+        total_intensity = 0
+
+        # Initialize dimension sums
+        dimension_sums = {
+            "education": 0,
+            "health": 0,
+            "standard_of_living": 0
+        }
+
+        # Initialize indicator deprivation counters
+        indicator_deprivation = {
+            "mpi_years_of_schooling": 0,
+            "mpi_school_attendance": 0,
+            "mpi_child_mortality": 0,
+            "mpi_nutrition": 0,
+            "mpi_electricity": 0,
+            "mpi_water": 0,
+            "mpi_sanitation": 0,
+            "mpi_flooring": 0,
+            "mpi_cooking_fuel": 0,
+            "mpi_asset_ownership": 0
+        }
+
+        # Deprivation counts for distribution
+        deprivation_counts = []
+
+        for hh in households:
+            mpi_score = 0
+            deprivation_count = 0
+
+            # EDUCATION (2 indicators, 1/6 each)
+            edu = 0
+            if hh.mpi_years_of_schooling == "no":
+                mpi_score += 1/6
+                edu += 1/6
+                indicator_deprivation["mpi_years_of_schooling"] += 1
+                deprivation_count += 1
+            if hh.mpi_school_attendance == "no":
+                mpi_score += 1/6
+                edu += 1/6
+                indicator_deprivation["mpi_school_attendance"] += 1
+                deprivation_count += 1
+            dimension_sums["education"] += edu
+
+            # HEALTH (2 indicators, 1/6 each)
+            health = 0
+            if hh.mpi_child_mortality == "yes":
+                mpi_score += 1/6
+                health += 1/6
+                indicator_deprivation["mpi_child_mortality"] += 1
+                deprivation_count += 1
+            if hh.mpi_nutrition == "yes":
+                mpi_score += 1/6
+                health += 1/6
+                indicator_deprivation["mpi_nutrition"] += 1
+                deprivation_count += 1
+            dimension_sums["health"] += health
+
+            # STANDARD OF LIVING (6 indicators, 1/18 each)
+            sol = 0
+            if hh.mpi_electricity == "no":
+                mpi_score += 1/18
+                sol += 1/18
+                indicator_deprivation["mpi_electricity"] += 1
+                deprivation_count += 1
+            if hh.mpi_water == "no":
+                mpi_score += 1/18
+                sol += 1/18
+                indicator_deprivation["mpi_water"] += 1
+                deprivation_count += 1
+            if hh.mpi_sanitation in ["shared_improved", "unimproved", "no_toilet"]:
+                mpi_score += 1/18
+                sol += 1/18
+                indicator_deprivation["mpi_sanitation"] += 1
+                deprivation_count += 1
+            if hh.mpi_flooring == "earth_mud":
+                mpi_score += 1/18
+                sol += 1/18
+                indicator_deprivation["mpi_flooring"] += 1
+                deprivation_count += 1
+            if hh.mpi_cooking_fuel == "firewood_charcoal_other":
+                mpi_score += 1/18
+                sol += 1/18
+                indicator_deprivation["mpi_cooking_fuel"] += 1
+                deprivation_count += 1
+            if hh.mpi_asset_ownership == "owns_0_or_1":
+                mpi_score += 1/18
+                sol += 1/18
+                indicator_deprivation["mpi_asset_ownership"] += 1
+                deprivation_count += 1
+            dimension_sums["standard_of_living"] += sol
+
+            deprivation_counts.append(deprivation_count)
+
+            if mpi_score >= 0.33:
+                poor_count += 1
+                total_intensity += mpi_score
+
+        # Compute metrics
+        H = poor_count / total_households
+        A = total_intensity / poor_count if poor_count > 0 else 0
+        MPI_composite = H * A
+
+        # Compute dimension contributions among the poor
+        dimension_contributions = {k: v / total_intensity if total_intensity > 0 else 0 for k, v in dimension_sums.items()}
+
+        # Compute deprivation rate by indicator
+        indicator_rates = {k: v / total_households for k, v in indicator_deprivation.items()}
+
+        # Compute distribution by number of deprivations
+        deprivation_distribution = dict(Counter(deprivation_counts))
+
+        return Response({
+            "H": round(H, 4),
+            "A": round(A, 4),
+            "MPI": round(MPI_composite, 4),
+            "dimension_contributions": dimension_contributions,
+            "indicator_deprivation_rates": indicator_rates,
+            "deprivation_distribution": deprivation_distribution
+        })
+    
+
+class MPIByRegionView(APIView):
+    """
+    Returns H, A, and MPI composite index values per region.
+    """
+
+    def get(self, request, format=None):
+        data = AnnualData.objects.select_related("member__group").all()
+        
+        if not data.exists():
+            return Response({"error": "No data available"}, status=404)
+
+        # Organize households by region
+        regions = defaultdict(list)
+        for hh in data:
+            region = hh.member.group.region if hh.member and hh.member.group else "Unknown"
+            regions[region].append(hh)
+
+        result = {}
+
+        for region, households in regions.items():
+            poor_count = 0
+            total_intensity = 0
+
+            for hh in households:
+                mpi_score = 0
+
+                # EDUCATION
+                if hh.mpi_years_of_schooling == "no":
+                    mpi_score += 1/6
+                if hh.mpi_school_attendance == "no":
+                    mpi_score += 1/6
+
+                # HEALTH
+                if hh.mpi_child_mortality == "yes":
+                    mpi_score += 1/6
+                if hh.mpi_nutrition == "yes":
+                    mpi_score += 1/6
+
+                # STANDARD OF LIVING
+                if hh.mpi_electricity == "no":
+                    mpi_score += 1/18
+                if hh.mpi_water == "no":
+                    mpi_score += 1/18
+                if hh.mpi_sanitation in ["shared_improved", "unimproved", "no_toilet"]:
+                    mpi_score += 1/18
+                if hh.mpi_flooring == "earth_mud":
+                    mpi_score += 1/18
+                if hh.mpi_cooking_fuel == "firewood_charcoal_other":
+                    mpi_score += 1/18
+                if hh.mpi_asset_ownership == "owns_0_or_1":
+                    mpi_score += 1/18
+
+                if mpi_score >= 0.33:
+                    poor_count += 1
+                    total_intensity += mpi_score
+
+            total_households = len(households)
+            H = poor_count / total_households if total_households else 0
+            A = total_intensity / poor_count if poor_count else 0
+            MPI_composite = H * A
+
+            result[region] = {
+                "H": round(H, 4),
+                "A": round(A, 4),
+                "MPI": round(MPI_composite, 4),
+                "total_households": total_households,
+                "poor_households": poor_count
+            }
+
+        return Response(result)
+
+
+
+

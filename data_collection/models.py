@@ -168,6 +168,12 @@ class AnnualData(BaseModel):
         ("no", "No"),
     ]
 
+    YES_NO_NA_CHOICES = [
+        ("yes", "Yes"),
+        ("no", "No"),
+        ("na", "N/A")        
+    ]
+
     DRINKING_WATER_SOURCE_CHOICES = [
         ("piped_compound", "Piped into compound or house"),
         ("community_tap", "Community tap/standpipe"),
@@ -201,6 +207,24 @@ class AnnualData(BaseModel):
         ("boy_under_15", "Boy under 15"),
         ("other", "Other"),
     ]
+    MPI_SANITATION_CHOICES = [
+        ("improved", "Improved"),
+        ("shared_improved", "Shared improved"),
+        ("unimproved", "Unimproved"),
+        ("no_toilet", "No toilet")
+    ]
+    MPI_FLOORING_CHOICES = [
+        ("cement_tile", "Cement/Tile"),
+        ("earth_mud", "Earth/Mud") 
+    ]
+    MPI_COOKING_FUEL_CHOICES = [
+        ("electricity_gas", "Electricity/Gas"),
+        ("firewood_charcoal_other", "Firewood/Charcoal/Dung/Crop Residue/Other")
+    ]
+    MPI_ASSET_OWNERSHIP = [
+        ("owns_0_or_1", "Owns 0-1 Assets listed"),
+        ("owns_2_or_more", "Owns 2 or more")
+    ]
 
 
     # Model Fields
@@ -217,8 +241,8 @@ class AnnualData(BaseModel):
     housing = models.CharField(max_length=50, choices=HOUSING_CHOICES)
     electricity = models.BooleanField(default=False, verbose_name="Electricity?")
     
-    
-    
+    #ppi floor_material, tomatoes, potatoes, soap, charcoal
+    #ppi fields(already nullable)
     floor_material = models.CharField(max_length=50, choices=FLOOR_MATERIAL_CHOICES, blank=True, null=True)
     main_light_source = models.CharField(max_length=50, choices=LIGHT_SOURCE_CHOICES, blank=True, null=True)
 
@@ -232,7 +256,22 @@ class AnnualData(BaseModel):
     hunger_sleep_hungry = models.CharField(max_length=10, choices=HUNGER_SCALE_CHOICES, blank=True, null=True)
     hunger_whole_day_night = models.CharField(max_length=10, choices=HUNGER_SCALE_CHOICES, blank=True, null=True)
 
-    # Social Capability
+    #mpi fields
+        #EDUCATION
+    mpi_years_of_schooling = models.CharField(max_length=10, choices=YES_NO_CHOICES, blank=True, null=True)
+    mpi_school_attendance = models.CharField(max_length=10, choices=YES_NO_NA_CHOICES, blank=True, null=True)
+        #HEALTH
+    mpi_child_mortality = models.CharField(max_length=10, choices=YES_NO_CHOICES, blank=True, null=True)
+    mpi_nutrition = models.CharField(max_length=10, choices=YES_NO_NA_CHOICES, blank=True, null=True)
+        #STANDARD OF LIVING
+    mpi_electricity = models.CharField(max_length=10, choices=YES_NO_CHOICES, blank=True, null=True)
+    mpi_water = models.CharField(max_length=10, choices=YES_NO_CHOICES, blank=True, null=True)
+    mpi_sanitation = models.CharField(max_length=50, choices=MPI_SANITATION_CHOICES, blank=True, null=True)
+    mpi_flooring = models.CharField(max_length=50, choices=MPI_FLOORING_CHOICES, blank=True, null=True)
+    mpi_cooking_fuel = models.CharField(max_length=50, choices=MPI_COOKING_FUEL_CHOICES, blank=True, null=True)
+    mpi_asset_ownership = models.CharField(max_length=50, choices=MPI_ASSET_OWNERSHIP, blank=True, null=True)
+
+    # Social Capability 
     confident_public_speaking = models.CharField(max_length=10, choices=YES_NO_CHOICES, blank=True, null=True)
     future_goals = models.CharField(max_length=10, choices=YES_NO_CHOICES, blank=True, null=True)
     participate_household_decisions = models.CharField(max_length=10, choices=YES_NO_CHOICES, blank=True, null=True)
